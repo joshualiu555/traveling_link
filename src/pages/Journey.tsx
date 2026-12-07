@@ -5,9 +5,12 @@ import { useAuth, useClerk } from "@clerk/react";
 import PassItOn from "../components/PassItOn";
 import StartYourOwn from "../components/StartYourOwn";
 import LocationField, { type Place } from "../components/LocationField";
+import Page from "../components/Page";
+import Stop from "../components/Stop";
 import { saveDraft, takeDraft } from "../lib/draft";
+import * as s from "../lib/styles";
 
-const EMPTY_PLACE: Place = { city: "", country: "" };
+const EMPTY_PLACE: Place = { city: "", region: "", country: "" };
 
 type JourneyDraft = {
   name: string;
@@ -156,6 +159,7 @@ function Journey() {
         text,
         photoUrl,
         city: place.city,
+        region: place.region,
         country: place.country,
       }),
     });
@@ -173,75 +177,125 @@ function Journey() {
     showMyLink(data.token, false);
   }
 
-  if (error && !prompt) return <p>{error}</p>;
-  if (!prompt) return <p>Loading...</p>;
+  // ---------- What the page shows ----------
+
+  if (error && !prompt) {
+    return (
+      <Page>
+        <p className={s.errorBox}>{error}</p>
+        <StartYourOwn message="Want to begin a new one?" />
+      </Page>
+    );
+  }
+
+  if (!prompt) {
+    return (
+      <Page>
+        <p className={s.note}>Loading the journey…</p>
+      </Page>
+    );
+  }
+
+  const peopleLine = `${count} ${count === 1 ? "person has" : "people have"} added to this journey`;
+  const passLimit =
+    maxChildren === null
+      ? "as many people as you like"
+      : maxChildren === 1
+      ? "1 person"
+      : `up to ${maxChildren} people`;
 
   if (ended) {
     return (
-      <main>
-        <h1>{prompt}</h1>
-        <p>This journey has ended with {count} {count === 1 ? "contribution" : "contributions"}.</p>
-        {myLink && <a href={"/r/" + myLink.split("/j/")[1]}>See the reveal</a>}
-        <StartYourOwn message="This one's finished, but you can start your own." />
-      </main>
+      <Page>
+        <Stop last>
+          <h1 className="text-3xl font-extrabold leading-tight">{prompt}</h1>
+          <p className="mt-3">
+            This journey has ended with {count} {count === 1 ? "contribution" : "contributions"}.
+          </p>
+          {myLink && (
+            <p className="mt-4">
+              <a className={s.link} href={"/r/" + myLink.split("/j/")[1]}>
+                See the reveal
+              </a>
+            </p>
+          )}
+          <StartYourOwn message="This one has finished, but you can start your own." />
+        </Stop>
+      </Page>
     );
   }
 
   if (done) {
     return (
-      <main>
-        <h1>{returning ? "You're already part of this journey!" : "Thanks for adding to the journey!"}</h1>
-        <p>Here's your own link to pass on:</p>
-        <p>
-          You can pass it to{" "}
-          {maxChildren === null
-            ? "as many people as you like"
-            : maxChildren === 1
-            ? "1 person"
-            : `up to ${maxChildren} people`}
-          .
-        </p>
-        <PassItOn link={myLink} prompt={prompt} />
-        <p>
-          <a href={"/r/" + myLink.split("/j/")[1]}>
-            {hideUntilEnd
-              ? `See the reveal (unlocks by ${new Date(endsAt!).toLocaleString()})`
-              : "See the journey so far"}
-          </a>
-        </p>
-        <StartYourOwn message="Loving this?" />
-      </main>
+      <Page>
+        <Stop>
+          <p className={s.note}>{prompt}</p>
+          <h1 className="mt-1 text-3xl font-extrabold leading-tight">
+            {returning ? "You're already part of this journey" : "You've added your stop"}
+          </h1>
+        </Stop>
+        <Stop here last>
+          <p className="mb-3 font-semibold">
+            Here's your own link. You can pass it to {passLimit}.
+          </p>
+          <PassItOn link={myLink} prompt={prompt} />
+          <p className="mt-5">
+            <a className={s.link} href={"/r/" + myLink.split("/j/")[1]}>
+              {hideUntilEnd
+                ? `See the reveal when it opens (by ${new Date(endsAt!).toLocaleDateString()})`
+                : "See the journey so far"}
+            </a>
+          </p>
+          <StartYourOwn message="Enjoying this?" />
+        </Stop>
+      </Page>
     );
   }
 
   if (linkFull) {
     return (
-      <main>
-        <h1>{prompt}</h1>
-        <p>This link has already been passed on to {maxChildren === 1 ? "someone" : `${maxChildren} people`}.</p>
-        <p>Ask someone else in the journey to send you theirs!</p>
-      </main>
+      <Page>
+        <Stop last>
+          <h1 className="text-3xl font-extrabold leading-tight">{prompt}</h1>
+          <p className="mt-3">
+            This link has already been passed on to {maxChildren === 1 ? "someone" : `${maxChildren} people`}.
+          </p>
+          <p className={`mt-2 ${s.note}`}>Ask someone else in the journey to send you their link.</p>
+        </Stop>
+      </Page>
     );
   }
 
   if (forwarding) {
     return (
-      <main>
-        <h1>{prompt}</h1>
-        <p>Know someone who'd enjoy this? Send them this link. You won't be added to the journey.</p>
-        <PassItOn link={window.location.href} prompt={prompt} />
-        <button onClick={() => setForwarding(false)}>Actually, I'll add something</button>
-        <StartYourOwn message="Not the right prompt for you?" />
-      </main>
+      <Page>
+        <Stop>
+          <h1 className="text-3xl font-extrabold leading-tight">{prompt}</h1>
+        </Stop>
+        <Stop here last>
+          <p className="mb-3">
+            Know someone who'd enjoy this? Send them this link. You won't be added to the journey.
+          </p>
+          <PassItOn link={window.location.href} prompt={prompt} />
+          <button className={`mt-4 text-sm ${s.link}`} onClick={() => setForwarding(false)}>
+            Actually, I'll add something
+          </button>
+          <StartYourOwn message="Not the right prompt for you?" />
+        </Stop>
+      </Page>
     );
   }
 
   return (
-    <main>
-      <h1>{prompt}</h1>
-      <p>{count} {count === 1 ? "person has" : "people have"} added to this journey.</p>
-      <p>Ends {new Date(endsAt!).toLocaleString()}</p>
-      {maxHops && <p>{maxHops - count} spots left</p>}
+    <Page>
+      <Stop>
+        <p className={s.note}>You've been passed a Traveling Link</p>
+        <h1 className="mt-1 text-3xl font-extrabold leading-tight">{prompt}</h1>
+        <p className={`mt-3 ${s.note}`}>
+          {peopleLine}. Ends {new Date(endsAt!).toLocaleDateString()}.
+          {maxHops && ` ${Math.max(maxHops - count, 0)} spots left.`}
+        </p>
+      </Stop>
 
       <form
         onSubmit={(e) => {
@@ -249,31 +303,50 @@ function Journey() {
           submit();
         }}
       >
-        <input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} />
-        <textarea placeholder="Your contribution" value={text} onChange={(e) => setText(e.target.value)} />
-        <input
-          type="file"
-          accept="image/jpeg, image/png, image/webp"
-          onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
-        />
+        <Stop>
+          <label className={s.label} htmlFor="name">Your name</label>
+          <input id="name" className={s.input} value={name} onChange={(e) => setName(e.target.value)} />
 
-        <LocationField place={place} onChange={setPlace} />
+          <label className={`mt-4 ${s.label}`} htmlFor="text">Your piece</label>
+          <textarea
+            id="text"
+            rows={4}
+            className={s.input}
+            placeholder="Write your answer to the prompt"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <input
+            type="file"
+            accept="image/jpeg, image/png, image/webp"
+            className={s.fileInput}
+            onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+          />
 
-        {isLoaded && !isSignedIn && (
-          <p>You'll sign in with your email when you add your piece, so each person gets one spot. No spam, ever.</p>
-        )}
-        <button type="submit" disabled={uploading}>
-          {uploading ? "Uploading..." : "Add to journey"}
-        </button>
+          <LocationField place={place} onChange={setPlace} />
+        </Stop>
+
+        <Stop here last>
+          {isLoaded && !isSignedIn && (
+            <p className={`mb-3 ${s.note}`}>
+              You'll sign in with your email when you add your piece, so each person gets one spot. No spam, ever.
+            </p>
+          )}
+          <button type="submit" disabled={uploading} className={s.primaryButton}>
+            {uploading ? "Uploading..." : "Add to journey"}
+          </button>
+          {error && <p className={s.errorBox}>{error}</p>}
+
+          <button
+            type="button"
+            className={`mt-5 text-sm ${s.link}`}
+            onClick={() => setForwarding(true)}
+          >
+            Not for you? Pass it on without adding
+          </button>
+        </Stop>
       </form>
-      {error && <p>{error}</p>}
-
-      <p>
-        <button type="button" onClick={() => setForwarding(true)}>
-          Not for you? Pass it on without adding →
-        </button>
-      </p>
-    </main>
+    </Page>
   );
 }
 

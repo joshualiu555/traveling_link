@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
+import StartYourOwn from "../components/StartYourOwn";
 
 type Item = {
   id: string;
@@ -73,6 +74,10 @@ function Reveal() {
           </li>
         ))}
       </ol>
+      <StartYourOwn
+        big
+        message="Pick a prompt, add the first piece and see how far your link travels."
+      />
     </main>
   );
 }

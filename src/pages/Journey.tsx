@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import { upload } from "@vercel/blob/client";
 import PassItOn from "../components/PassItOn";
+import StartYourOwn from "../components/StartYourOwn";
 
 function Journey() {
   const { token } = useParams();
@@ -110,6 +111,7 @@ function Journey() {
         <h1>{prompt}</h1>
         <p>This journey has ended with {count} {count === 1 ? "contribution" : "contributions"}.</p>
         {mine && <a href={"/r/" + mine}>See the reveal</a>}
+        <StartYourOwn message="This one's finished, but you can start your own." />
       </main>
     );
   }
@@ -136,6 +138,7 @@ function Journey() {
               : "See the journey so far"}
           </a>
         </p>
+        <StartYourOwn message="Loving this?" />
       </main>
     );
   }
@@ -157,6 +160,7 @@ function Journey() {
         <p>Know someone who'd enjoy this? Send them this link. You won't be added to the journey.</p>
         <PassItOn link={window.location.href} prompt={prompt} />
         <button onClick={() => setForwarding(false)}>Actually, I'll add something</button>
+        <StartYourOwn message="Not the right prompt for you?" />
       </main>
     );
   }

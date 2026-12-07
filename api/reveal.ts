@@ -25,6 +25,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       id: c.id,
       name: c.name,
       text: c.text,
+      skipped: c.skipped,
       from: c.parent?.name ?? null,
       createdAt: c.createdAt,
     })),

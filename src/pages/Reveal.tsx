@@ -4,7 +4,8 @@ import { useParams } from "react-router";
 type Item = {
   id: string;
   name: string;
-  text: string;
+  text: string | null;
+  skipped: boolean;
   from: string | null;
 };
 
@@ -39,7 +40,7 @@ function Reveal() {
           <li key={item.id}>
             <strong>{item.name}</strong>
             {item.from ? ` (from ${item.from})` : " (started it)"}
-            <p>{item.text}</p>
+            {item.skipped ? <p><em>Passed it on</em></p> : <p>{item.text}</p>}
           </li>
         ))}
       </ol>

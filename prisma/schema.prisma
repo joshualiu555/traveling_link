@@ -28,6 +28,7 @@ model Contribution {
   parent    Contribution?  @relation("PassedOn", fields: [parentId], references: [id])
   children  Contribution[] @relation("PassedOn")
   name      String
-  text      String
+  text      String?
+  skipped   Boolean        @default(false)
   createdAt DateTime       @default(now())
 }

@@ -10,6 +10,7 @@ function Journey() {
   const [name, setName] = useState("");
   const [text, setText] = useState("");
   const [done, setDone] = useState(false);
+  const [skipped, setSkipped] = useState(false);
   const [myLink, setMyLink] = useState("");
 
   useEffect(() => {
@@ -24,14 +25,13 @@ function Journey() {
       });
   }, [token]);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function submit(skip: boolean) {
     setError("");
 
     const res = await fetch("/api/contribute", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token, name, text }),
+      body: JSON.stringify({ token, name, text, skip }),
     });
     const data = await res.json();
 
@@ -40,6 +40,7 @@ function Journey() {
       return;
     }
     setMyLink(window.location.origin + "/j/" + data.token);
+    setSkipped(skip);
     setDone(true);
   }
 
@@ -49,7 +50,7 @@ function Journey() {
   if (done) {
     return (
       <main>
-        <h1>Thanks for adding to the journey!</h1>
+        <h1>{skipped ? "Passing it on!" : "Thanks for adding to the journey!"}</h1>
         <p>Here's your own link to pass on:</p>
         <p>{myLink}</p>
         <button onClick={() => navigator.clipboard.writeText(myLink)}>
@@ -65,12 +66,20 @@ function Journey() {
   return (
     <main>
       <h1>{prompt}</h1>
-      <p>{count} {count === 1 ? "person has" : "people have"} added to this journey.</p>
+      <p>{count} {count === 1 ? "person has" : "people have"} been part of this journey.</p>
 
-      <form onSubmit={handleSubmit}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit(false);
+        }}
+      >
         <input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} />
         <textarea placeholder="Your contribution" value={text} onChange={(e) => setText(e.target.value)} />
         <button type="submit">Add to journey</button>
+        <button type="button" onClick={() => submit(true)}>
+          Skip & pass it on
+        </button>
       </form>
       {error && <p>{error}</p>}
     </main>

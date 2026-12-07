@@ -1,0 +1,3 @@
+{
+  "rewrites": [{ "source": "/j/:id", "destination": "/index.html" }]
+}

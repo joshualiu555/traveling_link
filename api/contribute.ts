@@ -37,7 +37,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const used = await prisma.contribution.count({
     where: { parentId: parent.id },
   });
-  if (used >= parent.journey.maxChildren) {
+  if (parent.journey.maxChildren !== null && used >= parent.journey.maxChildren) {
     return res.status(400).json({
       error: "This link has already been passed on to the maximum number of people",
     });

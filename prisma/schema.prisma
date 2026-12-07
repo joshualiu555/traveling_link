@@ -19,7 +19,7 @@ model Journey {
   endsAt        DateTime
   createdAt     DateTime       @default(now())
   contributions Contribution[]
-  maxChildren   Int            @default(1)
+  maxChildren   Int?           @default(1)
   hideUntilEnd  Boolean        @default(true)
 }
 

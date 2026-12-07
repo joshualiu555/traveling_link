@@ -124,6 +124,7 @@ function Home() {
             <option value="3">3 people</option>
             <option value="4">4 people</option>
             <option value="5">5 people</option>
+            <option value="unlimited">Unlimited</option>
           </select>
         </label>
         <label>

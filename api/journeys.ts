@@ -26,9 +26,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (maxHops && Number(maxHops) < 2) {
     return res.status(400).json({ error: "max people must be at least 2" });
   }
-  const branches = Number(maxChildren ?? 1);
-  if (branches < 1 || branches > 5) {
-    return res.status(400).json({ error: "each person can pass it to 1–5 people" });
+  const unlimited = maxChildren === "unlimited";
+  const branches = unlimited ? null : Number(maxChildren ?? 1);
+  if (branches !== null && (branches < 1 || branches > 5)) {
+    return res.status(400).json({ error: "each person can pass it to 1–5 people, or unlimited" });
   }
 
   const journey = await prisma.journey.create({

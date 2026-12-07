@@ -30,7 +30,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     endsAt: journey.endsAt,
     ended: isEnded(journey, count),
     maxChildren: journey.maxChildren,
-    linkFull: used >= journey.maxChildren,
+    linkFull: journey.maxChildren !== null && used >= journey.maxChildren,
     hideUntilEnd: journey.hideUntilEnd,
   });
 }

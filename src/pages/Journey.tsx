@@ -19,7 +19,7 @@ function Journey() {
   const [endsAt, setEndsAt] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
 
-  const [maxChildren, setMaxChildren] = useState(1);
+  const [maxChildren, setMaxChildren] = useState<number | null>(1);
   const [linkFull, setLinkFull] = useState(false);
 
   const [photo, setPhoto] = useState<File | null>(null);
@@ -119,7 +119,15 @@ function Journey() {
       <main>
         <h1>Thanks for adding to the journey!</h1>
         <p>Here's your own link to pass on:</p>
-        <p>You can pass it to {maxChildren === 1 ? "1 person" : `up to ${maxChildren} people`}.</p>
+        <p>
+          You can pass it to{" "}
+          {maxChildren === null
+            ? "as many people as you like"
+            : maxChildren === 1
+            ? "1 person"
+            : `up to ${maxChildren} people`}
+          .
+        </p>
         <PassItOn link={myLink} prompt={prompt} />
         <p>
           <a href={"/r/" + myLink.split("/j/")[1]}>

@@ -20,6 +20,7 @@ model Journey {
   createdAt     DateTime       @default(now())
   contributions Contribution[]
   maxChildren   Int            @default(1)
+  hideUntilEnd  Boolean        @default(true)
 }
 
 model Contribution {

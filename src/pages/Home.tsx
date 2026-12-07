@@ -1,6 +1,6 @@
 import { useState } from "react";
-import PassItOn from "../components/PassItOn";
 import { upload } from "@vercel/blob/client";
+import PassItOn from "../components/PassItOn";
 
 function oneWeekFromNow() {
   const d = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
@@ -14,9 +14,11 @@ function Home() {
   const [text, setText] = useState("");
   const [link, setLink] = useState("");
   const [error, setError] = useState("");
+
   const [maxHops, setMaxHops] = useState("");
   const [endsAt, setEndsAt] = useState(oneWeekFromNow());
   const [maxChildren, setMaxChildren] = useState("1");
+  const [hideUntilEnd, setHideUntilEnd] = useState(true);
 
   const [photo, setPhoto] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -27,6 +29,10 @@ function Home() {
 
     if (!prompt || !name) {
       setError("Add a prompt and your name first");
+      return;
+    }
+    if (!text && !photo) {
+      setError("Add some text or a photo");
       return;
     }
 
@@ -58,6 +64,7 @@ function Home() {
         maxHops,
         endsAt: new Date(endsAt).toISOString(),
         maxChildren,
+        hideUntilEnd,
         photoUrl,
       }),
     });
@@ -79,7 +86,9 @@ function Home() {
         <PassItOn link={link} prompt={prompt} />
         <p>
           <a href={"/r/" + link.split("/j/")[1]}>
-            Your reveal page (unlocks when the journey ends)
+            {hideUntilEnd
+              ? "Your reveal page (unlocks when the journey ends)"
+              : "See the journey so far"}
           </a>
         </p>
       </main>
@@ -98,17 +107,15 @@ function Home() {
           accept="image/jpeg, image/png, image/webp"
           onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
         />
+
         <label>
           Ends at
           <input type="datetime-local" required value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
         </label>
         <label>
-          End early after this many contributions (optional).
+          End early after this many contributions (optional)
           <input type="number" min="2" value={maxHops} onChange={(e) => setMaxHops(e.target.value)} />
         </label>
-        <button type="submit" disabled={uploading}>
-          {uploading ? "Uploading..." : "Start journey"}
-        </button>
         <label>
           Each person can pass it to
           <select value={maxChildren} onChange={(e) => setMaxChildren(e.target.value)}>
@@ -119,6 +126,18 @@ function Home() {
             <option value="5">5 people</option>
           </select>
         </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={hideUntilEnd}
+            onChange={(e) => setHideUntilEnd(e.target.checked)}
+          />
+          Keep contributions hidden until the journey ends
+        </label>
+
+        <button type="submit" disabled={uploading}>
+          {uploading ? "Uploading..." : "Start journey"}
+        </button>
       </form>
       {error && <p>{error}</p>}
     </main>

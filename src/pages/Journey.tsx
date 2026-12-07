@@ -25,6 +25,8 @@ function Journey() {
   const [photo, setPhoto] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
 
+  const [hideUntilEnd, setHideUntilEnd] = useState(true);
+
   useEffect(() => {
     fetch(`/api/journey?token=${token}`)
       .then((res) => res.json())
@@ -38,6 +40,7 @@ function Journey() {
           setEnded(data.ended);
           setMaxChildren(data.maxChildren);
           setLinkFull(data.linkFull);
+          setHideUntilEnd(data.hideUntilEnd);
         }
       });
   }, [token]);
@@ -120,7 +123,9 @@ function Journey() {
         <PassItOn link={myLink} prompt={prompt} />
         <p>
           <a href={"/r/" + myLink.split("/j/")[1]}>
-            See the reveal (unlocks by {new Date(endsAt!).toLocaleString()})
+            {hideUntilEnd
+              ? `See the reveal (unlocks by ${new Date(endsAt!).toLocaleString()})`
+              : "See the journey so far"}
           </a>
         </p>
       </main>

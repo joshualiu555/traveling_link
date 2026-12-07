@@ -9,7 +9,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     where: { token },
     include: { journey: true },
   });
-
   if (!mine) {
     return res.status(404).json({ error: "Journey not found" });
   }
@@ -17,8 +16,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const count = await prisma.contribution.count({
     where: { journeyId: mine.journeyId, skipped: false },
   });
+  const ended = isEnded(mine.journey, count);
 
-  if (!isEnded(mine.journey, count)) {
+  if (mine.journey.hideUntilEnd && !ended) {
     return res.status(403).json({
       error: "locked",
       prompt: mine.journey.prompt,
@@ -34,14 +34,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   return res.json({
     prompt: mine.journey.prompt,
+    ended,
     contributions: contributions.map((c) => ({
       id: c.id,
       name: c.name,
       text: c.text,
       skipped: c.skipped,
+      photoUrl: c.photoUrl,
       from: c.parent?.name ?? null,
       createdAt: c.createdAt,
-      photoUrl: c.photoUrl,
     })),
   });
 }

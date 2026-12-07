@@ -7,7 +7,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const { prompt, name, text, maxHops, endsAt, maxChildren, photoUrl } = req.body ?? {};
+  const { prompt, name, text, maxHops, endsAt, maxChildren, photoUrl, hideUntilEnd } = req.body ?? {};
   if (!prompt || !name) {
     return res.status(400).json({ error: "prompt and name are required" });
   }
@@ -45,6 +45,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           token: makeToken(),
         },
       },
+      hideUntilEnd: hideUntilEnd !== false,
     },
     include: { contributions: true },
   });

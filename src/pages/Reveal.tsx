@@ -16,6 +16,7 @@ function Reveal() {
   const [items, setItems] = useState<Item[]>([]);
   const [error, setError] = useState("");
   const [lockedUntil, setLockedUntil] = useState("");
+  const [ended, setEnded] = useState(true);
 
   useEffect(() => {
     fetch(`/api/reveal?token=${token}`)
@@ -29,6 +30,7 @@ function Reveal() {
         } else {
           setPrompt(data.prompt);
           setItems(data.contributions);
+          setEnded(data.ended);
         }
       });
   }, [token]);
@@ -40,6 +42,7 @@ function Reveal() {
     return (
       <main>
         <h1>{prompt}</h1>
+        {!ended && <p>🧭 Still traveling. Here's what's been added so far.</p>}
         <p>🔒 This journey is still traveling.</p>
         <p>Everything will be revealed when it ends, by {new Date(lockedUntil).toLocaleString()}.</p>
       </main>

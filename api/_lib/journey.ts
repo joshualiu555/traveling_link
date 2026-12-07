@@ -1,6 +1,7 @@
 type JourneyLimits = {
   maxHops: number | null;
   endsAt: Date;
+  hideUntilEnd: journey.hideUntilEnd,
 };
 
 export function isEnded(journey: JourneyLimits, count: number) {

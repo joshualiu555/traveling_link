@@ -15,6 +15,7 @@ function Home() {
   const [error, setError] = useState("");
   const [maxHops, setMaxHops] = useState("");
   const [endsAt, setEndsAt] = useState(oneWeekFromNow());
+  const [maxChildren, setMaxChildren] = useState("1");
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault(); // stop the page from reloading
@@ -29,6 +30,7 @@ function Home() {
         text,
         maxHops,
         endsAt: new Date(endsAt).toISOString(),
+        maxChildren,
       }),
     });
     const data = await res.json();
@@ -71,6 +73,16 @@ function Home() {
           <input type="number" min="2" value={maxHops} onChange={(e) => setMaxHops(e.target.value)} />
         </label>
         <button type="submit">Start journey</button>
+        <label>
+          Each person can pass it to
+          <select value={maxChildren} onChange={(e) => setMaxChildren(e.target.value)}>
+            <option value="1">1 person (a chain)</option>
+            <option value="2">2 people</option>
+            <option value="3">3 people</option>
+            <option value="4">4 people</option>
+            <option value="5">5 people</option>
+          </select>
+        </label>
       </form>
       {error && <p>{error}</p>}
     </main>

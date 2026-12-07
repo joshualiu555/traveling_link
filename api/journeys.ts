@@ -7,7 +7,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const { prompt, name, text, maxHops, endsAt } = req.body ?? {};
+  const { prompt, name, text, maxHops, endsAt, maxChildren } = req.body ?? {};
   if (!prompt || !name || !text) {
     return res.status(400).json({ error: "prompt, name and text are required" });
   }
@@ -20,12 +20,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (maxHops && Number(maxHops) < 2) {
     return res.status(400).json({ error: "max people must be at least 2" });
   }
+  const branches = Number(maxChildren ?? 1);
+  if (branches < 1 || branches > 5) {
+    return res.status(400).json({ error: "each person can pass it to 1–5 people" });
+  }
 
   const journey = await prisma.journey.create({
     data: {
       prompt,
       maxHops: maxHops ? Number(maxHops) : null,
       endsAt: new Date(endsAt),
+      maxChildren: branches,
       contributions: { create: { name, text, token: makeToken() } },
     },
     include: { contributions: true },

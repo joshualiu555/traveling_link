@@ -19,11 +19,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     where: { journeyId: journey.id, skipped: false },
   });
 
+  const used = await prisma.contribution.count({
+    where: { parentId: contribution.id },
+  });
+
   return res.json({
     prompt: journey.prompt,
     count,
     maxHops: journey.maxHops,
     endsAt: journey.endsAt,
     ended: isEnded(journey, count),
+    maxChildren: journey.maxChildren,
+    linkFull: used >= journey.maxChildren,
   });
 }

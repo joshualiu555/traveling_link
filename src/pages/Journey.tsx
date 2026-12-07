@@ -18,6 +18,9 @@ function Journey() {
   const [endsAt, setEndsAt] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
 
+  const [maxChildren, setMaxChildren] = useState(1);
+  const [linkFull, setLinkFull] = useState(false);
+
   useEffect(() => {
     fetch(`/api/journey?token=${token}`)
       .then((res) => res.json())
@@ -29,6 +32,8 @@ function Journey() {
           setMaxHops(data.maxHops);
           setEndsAt(data.endsAt);
           setEnded(data.ended);
+          setMaxChildren(data.maxChildren);
+          setLinkFull(data.linkFull);
         }
       });
   }, [token]);
@@ -63,6 +68,7 @@ function Journey() {
 
   if (error && !prompt) return <p>{error}</p>;
   if (!prompt) return <p>Loading...</p>;
+  
   if (ended) {
     const mine = localStorage.getItem(`joined:${token}`);
     return (
@@ -79,12 +85,23 @@ function Journey() {
       <main>
         <h1>{skipped ? "Passing it on!" : "Thanks for adding to the journey!"}</h1>
         <p>Here's your own link to pass on:</p>
+        <p>You can pass it to {maxChildren === 1 ? "1 person" : `up to ${maxChildren} people`}.</p>
         <PassItOn link={myLink} prompt={prompt} />
         <p>
           <a href={"/r/" + myLink.split("/j/")[1]}>
             See the reveal (unlocks by {new Date(endsAt!).toLocaleString()})
           </a>
         </p>
+      </main>
+    );
+  }
+
+  if (linkFull) {
+    return (
+      <main>
+        <h1>{prompt}</h1>
+        <p>This link has already been passed on to {maxChildren === 1 ? "someone" : `${maxChildren} people`}.</p>
+        <p>Ask someone else in the journey to send you theirs!</p>
       </main>
     );
   }

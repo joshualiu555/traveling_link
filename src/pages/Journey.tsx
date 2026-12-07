@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
-import PassItOn from "../components/PassItOn";
 import { upload } from "@vercel/blob/client";
+import PassItOn from "../components/PassItOn";
 
 function Journey() {
   const { token } = useParams();
@@ -12,7 +12,7 @@ function Journey() {
   const [name, setName] = useState("");
   const [text, setText] = useState("");
   const [done, setDone] = useState(false);
-  const [skipped, setSkipped] = useState(false);
+  const [forwarding, setForwarding] = useState(false);
   const [myLink, setMyLink] = useState("");
 
   const [maxHops, setMaxHops] = useState<number | null>(null);
@@ -42,17 +42,29 @@ function Journey() {
       });
   }, [token]);
 
-  async function submit(skip: boolean) {
+  useEffect(() => {
+    const mine = localStorage.getItem(`joined:${token}`);
+    if (mine) {
+      setMyLink(window.location.origin + "/j/" + mine);
+      setDone(true);
+    }
+  }, [token]);
+
+  async function submit() {
     setError("");
 
     if (!name) {
       setError("Add your name first");
       return;
     }
+    if (!text && !photo) {
+      setError("Add some text or a photo");
+      return;
+    }
 
     let photoUrl: string | null = null;
 
-    if (!skip && photo) {
+    if (photo) {
       try {
         setUploading(true);
         const blob = await upload(photo.name, photo, {
@@ -71,7 +83,7 @@ function Journey() {
     const res = await fetch("/api/contribute", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token, name, text, skip, photoUrl }),
+      body: JSON.stringify({ token, name, text, photoUrl }),
     });
     const data = await res.json();
     setUploading(false);
@@ -82,17 +94,8 @@ function Journey() {
     }
     setMyLink(window.location.origin + "/j/" + data.token);
     localStorage.setItem(`joined:${token}`, data.token);
-    setSkipped(skip);
     setDone(true);
   }
-
-  useEffect(() => {
-    const mine = localStorage.getItem(`joined:${token}`);
-    if (mine) {
-      setMyLink(window.location.origin + "/j/" + mine);
-      setDone(true);
-    }
-  }, [token]);
 
   if (error && !prompt) return <p>{error}</p>;
   if (!prompt) return <p>Loading...</p>;
@@ -111,7 +114,7 @@ function Journey() {
   if (done) {
     return (
       <main>
-        <h1>{skipped ? "Passing it on!" : "Thanks for adding to the journey!"}</h1>
+        <h1>Thanks for adding to the journey!</h1>
         <p>Here's your own link to pass on:</p>
         <p>You can pass it to {maxChildren === 1 ? "1 person" : `up to ${maxChildren} people`}.</p>
         <PassItOn link={myLink} prompt={prompt} />
@@ -134,6 +137,17 @@ function Journey() {
     );
   }
 
+  if (forwarding) {
+    return (
+      <main>
+        <h1>{prompt}</h1>
+        <p>Know someone who'd enjoy this? Send them this link. You won't be added to the journey.</p>
+        <PassItOn link={window.location.href} prompt={prompt} />
+        <button onClick={() => setForwarding(false)}>Actually, I'll add something</button>
+      </main>
+    );
+  }
+
   return (
     <main>
       <h1>{prompt}</h1>
@@ -144,7 +158,7 @@ function Journey() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          submit(false);
+          submit();
         }}
       >
         <input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} />
@@ -157,11 +171,14 @@ function Journey() {
         <button type="submit" disabled={uploading}>
           {uploading ? "Uploading..." : "Add to journey"}
         </button>
-        <button type="button" disabled={uploading} onClick={() => submit(true)}>
-          Skip & pass it on
-        </button>
       </form>
       {error && <p>{error}</p>}
+
+      <p>
+        <button type="button" onClick={() => setForwarding(true)}>
+          Not for you? Pass it on without adding →
+        </button>
+      </p>
     </main>
   );
 }

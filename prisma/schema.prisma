@@ -34,4 +34,5 @@ model Contribution {
   text      String?
   skipped   Boolean        @default(false)
   createdAt DateTime       @default(now())
+  photoUrl  String?
 }

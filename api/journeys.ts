@@ -7,9 +7,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const { prompt, name, text, maxHops, endsAt, maxChildren } = req.body ?? {};
-  if (!prompt || !name || !text) {
-    return res.status(400).json({ error: "prompt, name and text are required" });
+  const { prompt, name, text, maxHops, endsAt, maxChildren, photoUrl } = req.body ?? {};
+  if (!prompt || !name) {
+    return res.status(400).json({ error: "prompt and name are required" });
+  }
+  if (!text && !photoUrl) {
+    return res.status(400).json({ error: "add some text or a photo" });
+  }
+  if (photoUrl && !String(photoUrl).includes(".blob.vercel-storage.com/")) {
+    return res.status(400).json({ error: "invalid photo" });
   }
   if (!endsAt) {
     return res.status(400).json({ error: "pick an end date" });
@@ -31,7 +37,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       maxHops: maxHops ? Number(maxHops) : null,
       endsAt: new Date(endsAt),
       maxChildren: branches,
-      contributions: { create: { name, text, token: makeToken() } },
+      contributions: {
+        create: {
+          name,
+          text: text || null,
+          photoUrl: photoUrl || null,
+          token: makeToken(),
+        },
+      },
     },
     include: { contributions: true },
   });

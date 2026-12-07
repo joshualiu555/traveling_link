@@ -7,6 +7,7 @@ type Item = {
   text: string | null;
   skipped: boolean;
   from: string | null;
+  photoUrl: string | null;
 };
 
 function Reveal() {
@@ -48,14 +49,24 @@ function Reveal() {
   return (
     <main>
       <h1>{prompt}</h1>
-      <p>{items.length} {items.length === 1 ? "person" : "people"} on this journey</p>
+      <p>
+        Reached {items.length} {items.length === 1 ? "person" : "people"},{" "}
+        {items.filter((i) => !i.skipped).length} contributions
+      </p>
 
       <ol>
         {items.map((item) => (
           <li key={item.id}>
             <strong>{item.name}</strong>
             {item.from ? ` (from ${item.from})` : " (started it)"}
-            {item.skipped ? <p><em>Passed it on</em></p> : <p>{item.text}</p>}
+            {item.skipped ? (
+              <p><em>Passed it on</em></p>
+            ) : (
+              <>
+                {item.photoUrl && <img src={item.photoUrl} alt="" style={{ maxWidth: "100%" }} />}
+                {item.text && <p>{item.text}</p>}
+              </>
+            )}
           </li>
         ))}
       </ol>

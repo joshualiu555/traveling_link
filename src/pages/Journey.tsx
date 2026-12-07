@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import PassItOn from "../components/PassItOn";
+import { upload } from "@vercel/blob/client";
 
 function Journey() {
   const { token } = useParams();
@@ -20,6 +21,9 @@ function Journey() {
 
   const [maxChildren, setMaxChildren] = useState(1);
   const [linkFull, setLinkFull] = useState(false);
+
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     fetch(`/api/journey?token=${token}`)
@@ -41,12 +45,36 @@ function Journey() {
   async function submit(skip: boolean) {
     setError("");
 
+    if (!name) {
+      setError("Add your name first");
+      return;
+    }
+
+    let photoUrl: string | null = null;
+
+    if (!skip && photo) {
+      try {
+        setUploading(true);
+        const blob = await upload(photo.name, photo, {
+          access: "public",
+          handleUploadUrl: "/api/upload",
+          clientPayload: token,
+        });
+        photoUrl = blob.url;
+      } catch (err) {
+        setError((err as Error).message || "Photo upload failed");
+        setUploading(false);
+        return;
+      }
+    }
+
     const res = await fetch("/api/contribute", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token, name, text, skip }),
+      body: JSON.stringify({ token, name, text, skip, photoUrl }),
     });
     const data = await res.json();
+    setUploading(false);
 
     if (!res.ok) {
       setError(data.error);
@@ -68,7 +96,7 @@ function Journey() {
 
   if (error && !prompt) return <p>{error}</p>;
   if (!prompt) return <p>Loading...</p>;
-  
+
   if (ended) {
     const mine = localStorage.getItem(`joined:${token}`);
     return (
@@ -121,8 +149,15 @@ function Journey() {
       >
         <input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} />
         <textarea placeholder="Your contribution" value={text} onChange={(e) => setText(e.target.value)} />
-        <button type="submit">Add to journey</button>
-        <button type="button" onClick={() => submit(true)}>
+        <input
+          type="file"
+          accept="image/jpeg, image/png, image/webp"
+          onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+        />
+        <button type="submit" disabled={uploading}>
+          {uploading ? "Uploading..." : "Add to journey"}
+        </button>
+        <button type="button" disabled={uploading} onClick={() => submit(true)}>
           Skip & pass it on
         </button>
       </form>

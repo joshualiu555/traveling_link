@@ -41,6 +41,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       skipped: c.skipped,
       from: c.parent?.name ?? null,
       createdAt: c.createdAt,
+      photoUrl: c.photoUrl,
     })),
   });
 }

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import PassItOn from "../components/PassItOn";
+import { upload } from "@vercel/blob/client";
 
 function oneWeekFromNow() {
   const d = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
@@ -17,9 +18,35 @@ function Home() {
   const [endsAt, setEndsAt] = useState(oneWeekFromNow());
   const [maxChildren, setMaxChildren] = useState("1");
 
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
+
   async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault(); // stop the page from reloading
+    e.preventDefault();
     setError("");
+
+    if (!prompt || !name) {
+      setError("Add a prompt and your name first");
+      return;
+    }
+
+    let photoUrl: string | null = null;
+
+    if (photo) {
+      try {
+        setUploading(true);
+        const blob = await upload(photo.name, photo, {
+          access: "public",
+          handleUploadUrl: "/api/upload",
+          clientPayload: "new",
+        });
+        photoUrl = blob.url;
+      } catch (err) {
+        setError((err as Error).message || "Photo upload failed");
+        setUploading(false);
+        return;
+      }
+    }
 
     const res = await fetch("/api/journeys", {
       method: "POST",
@@ -31,9 +58,11 @@ function Home() {
         maxHops,
         endsAt: new Date(endsAt).toISOString(),
         maxChildren,
+        photoUrl,
       }),
     });
     const data = await res.json();
+    setUploading(false);
 
     if (!res.ok) {
       setError(data.error);
@@ -64,6 +93,11 @@ function Home() {
         <input placeholder="Prompt (e.g. Share a favorite memory)" value={prompt} onChange={(e) => setPrompt(e.target.value)} />
         <input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} />
         <textarea placeholder="Your contribution" value={text} onChange={(e) => setText(e.target.value)} />
+        <input
+          type="file"
+          accept="image/jpeg, image/png, image/webp"
+          onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+        />
         <label>
           Ends at
           <input type="datetime-local" required value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
@@ -72,7 +106,9 @@ function Home() {
           End early after this many contributions (optional).
           <input type="number" min="2" value={maxHops} onChange={(e) => setMaxHops(e.target.value)} />
         </label>
-        <button type="submit">Start journey</button>
+        <button type="submit" disabled={uploading}>
+          {uploading ? "Uploading..." : "Start journey"}
+        </button>
         <label>
           Each person can pass it to
           <select value={maxChildren} onChange={(e) => setMaxChildren(e.target.value)}>

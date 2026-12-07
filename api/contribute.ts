@@ -8,12 +8,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const { token, name, text, skip } = req.body ?? {};
+  const { token, name, text, skip, photoUrl } = req.body ?? {};
   if (!token || !name) {
     return res.status(400).json({ error: "name is required" });
   }
-  if (!skip && !text) {
-    return res.status(400).json({ error: "write something, or skip" });
+  if (!skip && !text && !photoUrl) {
+    return res.status(400).json({ error: "add some text or a photo, or skip" });
+  }
+  if (photoUrl && !String(photoUrl).includes(".blob.vercel-storage.com/")) {
+    return res.status(400).json({ error: "invalid photo" });
   }
 
   const parent = await prisma.contribution.findUnique({
@@ -46,7 +49,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       journeyId: parent.journeyId,
       parentId: parent.id,
       name,
-      text: skip ? null : text,
+      text: skip ? null : text || null,
+      photoUrl: skip ? null : photoUrl || null,
       skipped: !!skip,
     },
   });

@@ -1,23 +1,84 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
+import Page from "../components/Page";
+import Stop from "../components/Stop";
 import StartYourOwn from "../components/StartYourOwn";
+import * as s from "../lib/styles";
 
 type Item = {
   id: string;
+  parentId: string | null;
+  isMine: boolean;
   name: string;
   text: string | null;
   skipped: boolean;
   from: string | null;
   photoUrl: string | null;
   city: string | null;
+  region: string | null;
   country: string | null;
 };
 
-function placeLabel(city: string | null, country: string | null) {
+function placeLabel(city: string | null, region: string | null, country: string | null) {
   const countryName = country
     ? new Intl.DisplayNames(["en"], { type: "region" }).of(country) ?? country
     : null;
-  return [city, countryName].filter(Boolean).join(", ");
+  return [city, region, countryName].filter(Boolean).join(", ");
+}
+
+// One stop on the route: who, where, and what they added
+function StopCard({ item }: { item: Item }) {
+  const place = placeLabel(item.city, item.region, item.country);
+  return (
+    <article>
+      <h3 className="text-lg font-extrabold leading-tight">
+        {item.name}
+        {item.isMine && <span className="ml-2 text-sm font-semibold text-ink/60">(you)</span>}
+      </h3>
+      <p className={s.note}>
+        {item.from ? `Passed on by ${item.from}` : "Started the journey"}
+        {place && `, in ${place}`}
+      </p>
+
+      {item.skipped ? (
+        <p className={`mt-2 italic ${s.note}`}>Passed it on</p>
+      ) : (
+        <div className="mt-3 space-y-3">
+          {item.photoUrl && (
+            <img src={item.photoUrl} alt="" className="w-full rounded-2xl border border-mist" />
+          )}
+          {item.text && <p className="whitespace-pre-line text-lg leading-relaxed">{item.text}</p>}
+        </div>
+      )}
+    </article>
+  );
+}
+
+// Draws a stop, then everything that came after it.
+// It calls itself for each next stop, which is how the whole tree gets drawn.
+function Route({ item, kidsOf }: { item: Item; kidsOf: (id: string) => Item[] }) {
+  const kids = kidsOf(item.id);
+
+  return (
+    <div>
+      <Stop here={item.isMine} last={kids.length === 0}>
+        <StopCard item={item} />
+      </Stop>
+
+      {kids.length === 1 && <Route item={kids[0]} kidsOf={kidsOf} />}
+
+      {kids.length > 1 && (
+        <div className="ml-6">
+          <p className={`-mt-4 mb-6 pl-10 font-semibold ${s.note}`}>
+            The link split into {kids.length} paths here
+          </p>
+          {kids.map((k) => (
+            <Route key={k.id} item={k} kidsOf={kidsOf} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function Reveal() {
@@ -45,56 +106,69 @@ function Reveal() {
       });
   }, [token]);
 
-  if (error) return <p>{error}</p>;
-  if (!prompt) return <p>Loading...</p>;
-
-  if (lockedUntil) {
+  if (error) {
     return (
-      <main>
-        <h1>{prompt}</h1>
-        {!ended && <p>🧭 Still traveling. Here's what's been added so far.</p>}
-        <p>🔒 This journey is still traveling.</p>
-        <p>Everything will be revealed when it ends, by {new Date(lockedUntil).toLocaleString()}.</p>
-      </main>
+      <Page>
+        <p className={s.errorBox}>{error}</p>
+      </Page>
     );
   }
 
+  if (!prompt) {
+    return (
+      <Page>
+        <p className={s.note}>Loading the journey…</p>
+      </Page>
+    );
+  }
+
+  if (lockedUntil) {
+    return (
+      <Page>
+        <Stop here last>
+          <p className={s.note}>{prompt}</p>
+          <h1 className="mt-1 text-3xl font-extrabold leading-tight">Still traveling</h1>
+          <p className="mt-3">
+            Everything is revealed when the journey ends, by{" "}
+            {new Date(lockedUntil).toLocaleDateString()}. Check back then.
+          </p>
+        </Stop>
+      </Page>
+    );
+  }
+
+  // Group each stop's next stops by their parent, so the route can be drawn
+  const kidsMap = new Map<string, Item[]>();
+  for (const item of items) {
+    if (!item.parentId) continue;
+    kidsMap.set(item.parentId, [...(kidsMap.get(item.parentId) ?? []), item]);
+  }
+  const kidsOf = (id: string) => kidsMap.get(id) ?? [];
+  const start = items.find((i) => !i.parentId);
+
+  // The one-sentence summary
+  const people = items.filter((i) => !i.skipped).length;
+  const paths = items.filter((i) => kidsOf(i.id).length === 0).length;
+  const countries = new Set(items.map((i) => i.country).filter(Boolean)).size;
+
+  const summary =
+    `Reached ${people} ${people === 1 ? "person" : "people"}` +
+    (paths > 1 ? ` across ${paths} paths` : "") +
+    (countries > 1 ? `, in ${countries} countries` : "") +
+    ".";
+
   return (
-    <main>
-      <h1>{prompt}</h1>
-      <p>
-        Reached {items.length} {items.length === 1 ? "person" : "people"},{" "}
-        {items.filter((i) => !i.skipped).length} contributions
-      </p>
+    <Page>
+      <header className="mb-10">
+        <p className={s.note}>{ended ? "The journey has ended" : "Still traveling, so far:"}</p>
+        <h1 className="mt-1 text-4xl font-extrabold leading-none tracking-tight">{prompt}</h1>
+        <p className="mt-4 text-xl font-semibold text-route">{summary}</p>
+      </header>
 
-      <ol>
-        {items.map((item) => (
-        <li key={item.id}>
-          <strong>{item.name}</strong>
-          {item.from ? ` (from ${item.from})` : " (started it)"}
+      {start && <Route item={start} kidsOf={kidsOf} />}
 
-          {(item.city || item.country) && (
-            <p className="text-sm text-ink/60">
-              {placeLabel(item.city, item.country)}
-            </p>
-          )}
-
-          {item.skipped ? (
-            <p><em>Passed it on</em></p>
-          ) : (
-            <>
-              {item.photoUrl && <img src={item.photoUrl} alt="" style={{ maxWidth: "100%" }} />}
-              {item.text && <p>{item.text}</p>}
-            </>
-          )}
-        </li>
-        ))}
-      </ol>
-      <StartYourOwn
-        big
-        message="Pick a prompt, add the first piece and see how far your link travels."
-      />
-    </main>
+      <StartYourOwn big message="Pick a prompt, add the first piece and see how far your link travels." />
+    </Page>
   );
 }
 

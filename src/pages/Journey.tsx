@@ -10,7 +10,7 @@ import Stop from "../components/Stop";
 import { saveDraft, takeDraft } from "../lib/draft";
 import * as s from "../lib/styles";
 
-const EMPTY_PLACE: Place = { city: "", region: "", country: "" };
+const EMPTY_PLACE: Place = { city: "", country: "" };
 
 type JourneyDraft = {
   name: string;
@@ -159,7 +159,6 @@ function Journey() {
         text,
         photoUrl,
         city: place.city,
-        region: place.region,
         country: place.country,
       }),
     });

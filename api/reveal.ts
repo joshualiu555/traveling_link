@@ -37,14 +37,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     ended,
     contributions: contributions.map((c) => ({
       id: c.id,
+      parentId: c.parentId,
+      isMine: c.id === mine.id,
       name: c.name,
       text: c.text,
       skipped: c.skipped,
       photoUrl: c.photoUrl,
-      from: c.parent?.name ?? null,
-      createdAt: c.createdAt,
       city: c.city,
       country: c.country,
+      from: c.parent?.name ?? null,
+      createdAt: c.createdAt,
     })),
   });
 }

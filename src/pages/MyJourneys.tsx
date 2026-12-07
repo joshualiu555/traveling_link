@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useAuth, useClerk } from "@clerk/react";
+import Page from "../components/Page";
+import Stop from "../components/Stop";
+import * as s from "../lib/styles";
 
 type MyJourney = {
   id: string;
@@ -18,11 +21,13 @@ function MyJourneys() {
   const clerk = useClerk();
   const [journeys, setJourneys] = useState<MyJourney[] | null>(null);
 
+  async function load() {
+    const data = await fetch("/api/my-journeys").then((res) => res.json());
+    setJourneys(data.journeys ?? []);
+  }
+
   useEffect(() => {
-    if (!isSignedIn) return;
-    fetch("/api/my-journeys")
-      .then((res) => res.json())
-      .then((data) => setJourneys(data.journeys ?? []));
+    if (isSignedIn) load();
   }, [isSignedIn]);
 
   async function endNow(journeyId: string) {
@@ -38,86 +43,100 @@ function MyJourneys() {
       alert(data.error);
       return;
     }
-
-    // Reload the list so it shows as ended
-    const updated = await fetch("/api/my-journeys").then((r) => r.json());
-    setJourneys(updated.journeys ?? []);
+    load();
   }
 
-  if (!isLoaded) return <p>Loading...</p>;
+  if (!isLoaded) {
+    return (
+      <Page>
+        <p className={s.note}>Loading…</p>
+      </Page>
+    );
+  }
 
   if (!isSignedIn) {
     return (
-      <main>
-        <h1>My journeys</h1>
-        <p>Sign in to see the journeys you've started or joined.</p>
+      <Page>
+        <h1 className="text-3xl font-extrabold">My journeys</h1>
+        <p className="mt-3">Sign in to see the journeys you've started or joined.</p>
         <button
+          className={`mt-6 ${s.primaryButton}`}
           onClick={() =>
             clerk.openSignIn({
               withSignUp: true,
               forceRedirectUrl: "/me",
               signUpForceRedirectUrl: "/me",
+              appearance: { elements: { footerAction: { display: "none" } } },
             })
           }
         >
           Sign in
         </button>
-      </main>
+      </Page>
     );
   }
 
-  if (!journeys) return <p>Loading...</p>;
-
-  if (journeys.length === 0) {
+  if (!journeys) {
     return (
-      <main>
-        <h1>My journeys</h1>
-        <p>You haven't started or joined any journeys yet.</p>
-        <Link to="/">Start a journey</Link>
-      </main>
+      <Page>
+        <p className={s.note}>Loading your journeys…</p>
+      </Page>
     );
   }
 
   return (
-    <main>
-      <h1>My journeys</h1>
-      <ul>
-        {journeys.map((j) => (
-          <li key={j.id}>
-            <strong>{j.prompt}</strong>
-            <p>
-              {j.isCreator ? "Started by you" : "Joined"} ·{" "}
-              {j.count} {j.count === 1 ? "contribution" : "contributions"}
-            </p>
+    <Page>
+      <h1 className="mb-8 text-3xl font-extrabold">My journeys</h1>
 
-            {j.ended ? (
-              <p>
-                ✅ Ended · <Link to={`/r/${j.myToken}`}>See the reveal</Link>
+      {journeys.length === 0 && (
+        <div>
+          <p>You haven't started or joined a journey yet.</p>
+          <Link to="/" className={`mt-6 inline-block ${s.link}`}>
+            Start a journey
+          </Link>
+        </div>
+      )}
+
+      {journeys.map((j, i) => (
+        <Stop key={j.id} here={!j.ended} last={i === journeys.length - 1}>
+          <h2 className="text-lg font-extrabold leading-tight">{j.prompt}</h2>
+          <p className={s.note}>
+            {j.isCreator ? "You started this" : "You joined this"}, and it has{" "}
+            {j.count} {j.count === 1 ? "contribution" : "contributions"}.
+          </p>
+
+          {j.ended ? (
+            <p className="mt-2">
+              <Link to={`/r/${j.myToken}`} className={s.link}>
+                See the reveal
+              </Link>
+            </p>
+          ) : (
+            <>
+              <p className={`mt-1 ${s.note}`}>
+                Still traveling until {new Date(j.endsAt).toLocaleDateString()}
+                {j.hideUntilEnd ? ". Contributions are hidden until then." : "."}
               </p>
-            ) : (
-              <>
-                <p>
-                  {j.hideUntilEnd ? "🔒" : "🧭"} Still traveling · ends{" "}
-                  {new Date(j.endsAt).toLocaleString()}
-                </p>
-                <p>
-                  <Link to={`/j/${j.myToken}`}>Your link to pass on</Link>
-                  {!j.hideUntilEnd && (
-                    <>
-                      {" · "}
-                      <Link to={`/r/${j.myToken}`}>See the journey so far</Link>
-                    </>
-                  )}
-                </p>
-                {j.isCreator && (
-                  <button onClick={() => endNow(j.id)}>End now</button>
+              <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+                <Link to={`/j/${j.myToken}`} className={s.link}>
+                  Your link to pass on
+                </Link>
+                {!j.hideUntilEnd && (
+                  <Link to={`/r/${j.myToken}`} className={s.link}>
+                    See it so far
+                  </Link>
                 )}
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
-    </main>
+                {j.isCreator && (
+                  <button onClick={() => endNow(j.id)} className="text-sm font-semibold text-red-700 underline underline-offset-4">
+                    End now
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </Stop>
+      ))}
+    </Page>
   );
 }
 

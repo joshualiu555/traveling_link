@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
+import PassItOn from "../components/PassItOn";
 
 function Journey() {
   const { token } = useParams();
@@ -52,10 +53,7 @@ function Journey() {
       <main>
         <h1>{skipped ? "Passing it on!" : "Thanks for adding to the journey!"}</h1>
         <p>Here's your own link to pass on:</p>
-        <p>{myLink}</p>
-        <button onClick={() => navigator.clipboard.writeText(myLink)}>
-          Copy link
-        </button>
+        <PassItOn link={myLink} prompt={prompt} />
         <p>
           <a href={"/r/" + myLink.split("/j/")[1]}>See the journey so far</a>
         </p>

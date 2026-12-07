@@ -1,4 +1,5 @@
 import { useState } from "react";
+import PassItOn from "../components/PassItOn";
 
 function Home() {
   const [prompt, setPrompt] = useState("");
@@ -30,10 +31,7 @@ function Home() {
       <main>
         <h1>Your journey has started!</h1>
         <p>Send this link to someone:</p>
-        <p>{link}</p>
-        <button onClick={() => navigator.clipboard.writeText(link)}>
-          Copy link
-        </button>
+        <PassItOn link={link} prompt={prompt} />
       </main>
     );
   }

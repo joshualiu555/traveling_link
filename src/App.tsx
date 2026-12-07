@@ -6,7 +6,7 @@ function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
-      <Route path="/j/:id" element={<Journey />} />
+      <Route path="/j/:token" element={<Journey />} />
     </Routes>
   );
 }

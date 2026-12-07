@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { prisma } from "./_lib/db.js";
+import { makeToken } from "./_lib/tokens.js";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "POST") {
@@ -13,10 +14,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const journey = await prisma.journey.create({
     data: {
-      prompt: prompt ?? "",
-      contributions: { create: { name, text } },
+      prompt,
+      contributions: { create: { name, text, token: makeToken() } },
     },
+    include: { contributions: true },
   });
 
-  return res.status(201).json({ id: journey.id, link: `/j/${journey.id}` });
+  const token = journey.contributions[0].token;
+  return res.status(201).json({ link: `/j/${token}` });
 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router";
 
 function Journey() {
-  const { id } = useParams();
+  const { token } = useParams();
   const [prompt, setPrompt] = useState("");
   const [count, setCount] = useState(0);
   const [error, setError] = useState("");
@@ -10,9 +10,10 @@ function Journey() {
   const [name, setName] = useState("");
   const [text, setText] = useState("");
   const [done, setDone] = useState(false);
+  const [myLink, setMyLink] = useState("");
 
   useEffect(() => {
-    fetch(`/api/journey?id=${id}`)
+    fetch(`/api/journey?token=${token}`)
       .then((res) => res.json())
       .then((data) => {
         if (data.error) setError(data.error);
@@ -21,7 +22,7 @@ function Journey() {
           setCount(data.count);
         }
       });
-  }, [id]);
+  }, [token]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -30,7 +31,7 @@ function Journey() {
     const res = await fetch("/api/contribute", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ journeyId: id, name, text }),
+      body: JSON.stringify({ token, name, text }),
     });
     const data = await res.json();
 
@@ -38,6 +39,7 @@ function Journey() {
       setError(data.error);
       return;
     }
+    setMyLink(window.location.origin + "/j/" + data.token);
     setDone(true);
   }
 
@@ -45,13 +47,12 @@ function Journey() {
   if (!prompt) return <p>Loading...</p>;
 
   if (done) {
-    const link = window.location.href;
     return (
       <main>
         <h1>Thanks for adding to the journey!</h1>
-        <p>Now pass it on:</p>
-        <p>{link}</p>
-        <button onClick={() => navigator.clipboard.writeText(link)}>
+        <p>Here's your own link to pass on:</p>
+        <p>{myLink}</p>
+        <button onClick={() => navigator.clipboard.writeText(myLink)}>
           Copy link
         </button>
       </main>

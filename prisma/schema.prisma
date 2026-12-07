@@ -20,10 +20,14 @@ model Journey {
 }
 
 model Contribution {
-  id        String   @id @default(cuid())
+  id        String         @id @default(cuid())
+  token     String         @unique
   journeyId String
-  journey   Journey  @relation(fields: [journeyId], references: [id])
+  journey   Journey        @relation(fields: [journeyId], references: [id])
+  parentId  String?
+  parent    Contribution?  @relation("PassedOn", fields: [parentId], references: [id])
+  children  Contribution[] @relation("PassedOn")
   name      String
   text      String
-  createdAt DateTime @default(now())
+  createdAt DateTime       @default(now())
 }

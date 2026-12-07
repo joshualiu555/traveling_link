@@ -25,6 +25,25 @@ function MyJourneys() {
       .then((data) => setJourneys(data.journeys ?? []));
   }, [isSignedIn]);
 
+  async function endNow(journeyId: string) {
+    if (!window.confirm("End this journey now? Nobody else will be able to join.")) return;
+
+    const res = await fetch("/api/end-journey", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ journeyId }),
+    });
+    if (!res.ok) {
+      const data = await res.json();
+      alert(data.error);
+      return;
+    }
+
+    // Reload the list so it shows as ended
+    const updated = await fetch("/api/my-journeys").then((r) => r.json());
+    setJourneys(updated.journeys ?? []);
+  }
+
   if (!isLoaded) return <p>Loading...</p>;
 
   if (!isSignedIn) {
@@ -90,6 +109,9 @@ function MyJourneys() {
                     </>
                   )}
                 </p>
+                {j.isCreator && (
+                  <button onClick={() => endNow(j.id)}>End now</button>
+                )}
               </>
             )}
           </li>

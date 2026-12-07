@@ -48,17 +48,28 @@ function Journey() {
       return;
     }
     setMyLink(window.location.origin + "/j/" + data.token);
+    localStorage.setItem(`joined:${token}`, data.token);
     setSkipped(skip);
     setDone(true);
   }
 
+  useEffect(() => {
+    const mine = localStorage.getItem(`joined:${token}`);
+    if (mine) {
+      setMyLink(window.location.origin + "/j/" + mine);
+      setDone(true);
+    }
+  }, [token]);
+
   if (error && !prompt) return <p>{error}</p>;
   if (!prompt) return <p>Loading...</p>;
   if (ended) {
+    const mine = localStorage.getItem(`joined:${token}`);
     return (
       <main>
         <h1>{prompt}</h1>
-        <p>This journey has ended. It reached {count} {count === 1 ? "person" : "people"}.</p>
+        <p>This journey has ended with {count} {count === 1 ? "contribution" : "contributions"}.</p>
+        {mine && <a href={"/r/" + mine}>See the reveal</a>}
       </main>
     );
   }
@@ -70,7 +81,9 @@ function Journey() {
         <p>Here's your own link to pass on:</p>
         <PassItOn link={myLink} prompt={prompt} />
         <p>
-          <a href={"/r/" + myLink.split("/j/")[1]}>See the journey so far</a>
+          <a href={"/r/" + myLink.split("/j/")[1]}>
+            See the reveal (unlocks by {new Date(endsAt!).toLocaleString()})
+          </a>
         </p>
       </main>
     );

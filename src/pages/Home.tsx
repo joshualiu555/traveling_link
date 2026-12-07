@@ -46,6 +46,11 @@ function Home() {
         <h1>Your journey has started!</h1>
         <p>Send this link to someone:</p>
         <PassItOn link={link} prompt={prompt} />
+        <p>
+          <a href={"/r/" + link.split("/j/")[1]}>
+            Your reveal page (unlocks when the journey ends)
+          </a>
+        </p>
       </main>
     );
   }

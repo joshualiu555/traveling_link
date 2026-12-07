@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { prisma } from "./_lib/db.js";
+import { isEnded } from "./_lib/journey.js";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const token = req.query.token as string;
@@ -11,6 +12,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (!mine) {
     return res.status(404).json({ error: "Journey not found" });
+  }
+
+  const count = await prisma.contribution.count({
+    where: { journeyId: mine.journeyId, skipped: false },
+  });
+
+  if (!isEnded(mine.journey, count)) {
+    return res.status(403).json({
+      error: "locked",
+      prompt: mine.journey.prompt,
+      endsAt: mine.journey.endsAt,
+    });
   }
 
   const contributions = await prisma.contribution.findMany({

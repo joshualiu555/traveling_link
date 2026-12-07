@@ -14,13 +14,18 @@ function Reveal() {
   const [prompt, setPrompt] = useState("");
   const [items, setItems] = useState<Item[]>([]);
   const [error, setError] = useState("");
+  const [lockedUntil, setLockedUntil] = useState("");
 
   useEffect(() => {
     fetch(`/api/reveal?token=${token}`)
       .then((res) => res.json())
       .then((data) => {
-        if (data.error) setError(data.error);
-        else {
+        if (data.error === "locked") {
+          setPrompt(data.prompt);
+          setLockedUntil(data.endsAt);
+        } else if (data.error) {
+          setError(data.error);
+        } else {
           setPrompt(data.prompt);
           setItems(data.contributions);
         }
@@ -29,6 +34,16 @@ function Reveal() {
 
   if (error) return <p>{error}</p>;
   if (!prompt) return <p>Loading...</p>;
+
+  if (lockedUntil) {
+    return (
+      <main>
+        <h1>{prompt}</h1>
+        <p>🔒 This journey is still traveling.</p>
+        <p>Everything will be revealed when it ends, by {new Date(lockedUntil).toLocaleString()}.</p>
+      </main>
+    );
+  }
 
   return (
     <main>

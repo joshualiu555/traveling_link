@@ -14,6 +14,10 @@ function Journey() {
   const [skipped, setSkipped] = useState(false);
   const [myLink, setMyLink] = useState("");
 
+  const [maxHops, setMaxHops] = useState<number | null>(null);
+  const [endsAt, setEndsAt] = useState<string | null>(null);
+  const [ended, setEnded] = useState(false);
+
   useEffect(() => {
     fetch(`/api/journey?token=${token}`)
       .then((res) => res.json())
@@ -22,6 +26,9 @@ function Journey() {
         else {
           setPrompt(data.prompt);
           setCount(data.count);
+          setMaxHops(data.maxHops);
+          setEndsAt(data.endsAt);
+          setEnded(data.ended);
         }
       });
   }, [token]);
@@ -47,6 +54,14 @@ function Journey() {
 
   if (error && !prompt) return <p>{error}</p>;
   if (!prompt) return <p>Loading...</p>;
+  if (ended) {
+    return (
+      <main>
+        <h1>{prompt}</h1>
+        <p>This journey has ended. It reached {count} {count === 1 ? "person" : "people"}.</p>
+      </main>
+    );
+  }
 
   if (done) {
     return (
@@ -65,6 +80,8 @@ function Journey() {
     <main>
       <h1>{prompt}</h1>
       <p>{count} {count === 1 ? "person has" : "people have"} been part of this journey.</p>
+      {maxHops && <p>{maxHops - count} spots left</p>}
+      {endsAt && <p>Ends {new Date(endsAt).toLocaleString()}</p>}
 
       <form
         onSubmit={(e) => {

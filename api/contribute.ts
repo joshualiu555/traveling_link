@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { prisma } from "./_lib/db.js";
 import { makeToken } from "./_lib/tokens.js";
+import { isEnded } from "./_lib/journey.js";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "POST") {
@@ -15,9 +16,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(400).json({ error: "write something, or skip" });
   }
 
-  const parent = await prisma.contribution.findUnique({ where: { token } });
+  const parent = await prisma.contribution.findUnique({
+    where: { token },
+    include: { journey: true },
+  });
   if (!parent) {
     return res.status(404).json({ error: "Journey not found" });
+  }
+
+  const count = await prisma.contribution.count({
+    where: { journeyId: parent.journeyId },
+  });
+  if (isEnded(parent.journey, count)) {
+    return res.status(400).json({ error: "This journey has ended" });
   }
 
   const child = await prisma.contribution.create({

@@ -14,7 +14,6 @@ datasource db {
 
 model Journey {
   id            String         @id @default(cuid())
-  title         String
   prompt        String         @default("")
   createdAt     DateTime       @default(now())
   contributions Contribution[]

@@ -11,21 +11,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!prompt || !name || !text) {
     return res.status(400).json({ error: "prompt, name and text are required" });
   }
-  if (!maxHops && !endsAt) {
-    return res.status(400).json({ error: "pick an end date, a max number of people, or both" });
+  if (!endsAt) {
+    return res.status(400).json({ error: "pick an end date" });
+  }
+  if (new Date(endsAt) <= new Date()) {
+    return res.status(400).json({ error: "end date must be in the future" });
   }
   if (maxHops && Number(maxHops) < 2) {
     return res.status(400).json({ error: "max people must be at least 2" });
-  }
-  if (endsAt && new Date(endsAt) <= new Date()) {
-    return res.status(400).json({ error: "end date must be in the future" });
   }
 
   const journey = await prisma.journey.create({
     data: {
       prompt,
       maxHops: maxHops ? Number(maxHops) : null,
-      endsAt: endsAt ? new Date(endsAt) : null,
+      endsAt: new Date(endsAt),
       contributions: { create: { name, text, token: makeToken() } },
     },
     include: { contributions: true },

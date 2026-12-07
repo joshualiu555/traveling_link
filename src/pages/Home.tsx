@@ -1,6 +1,12 @@
 import { useState } from "react";
 import PassItOn from "../components/PassItOn";
 
+function oneWeekFromNow() {
+  const d = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+}
+
 function Home() {
   const [prompt, setPrompt] = useState("");
   const [name, setName] = useState("");
@@ -8,7 +14,7 @@ function Home() {
   const [link, setLink] = useState("");
   const [error, setError] = useState("");
   const [maxHops, setMaxHops] = useState("");
-  const [endsAt, setEndsAt] = useState("");
+  const [endsAt, setEndsAt] = useState(oneWeekFromNow());
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault(); // stop the page from reloading
@@ -22,7 +28,7 @@ function Home() {
         name,
         text,
         maxHops,
-        endsAt: endsAt ? new Date(endsAt).toISOString() : null,
+        endsAt: new Date(endsAt).toISOString(),
       }),
     });
     const data = await res.json();
@@ -52,12 +58,12 @@ function Home() {
         <input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} />
         <textarea placeholder="Your contribution" value={text} onChange={(e) => setText(e.target.value)} />
         <label>
-          Max people (optional)
-          <input type="number" min="2" value={maxHops} onChange={(e) => setMaxHops(e.target.value)} />
+          Ends at
+          <input type="datetime-local" required value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
         </label>
         <label>
-          Ends at (optional)
-          <input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
+          End early after this many people (optional)
+          <input type="number" min="2" value={maxHops} onChange={(e) => setMaxHops(e.target.value)} />
         </label>
         <button type="submit">Start journey</button>
       </form>

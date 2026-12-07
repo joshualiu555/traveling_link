@@ -16,7 +16,7 @@ model Journey {
   id            String         @id @default(cuid())
   prompt        String
   maxHops       Int?
-  endsAt        DateTime?
+  endsAt        DateTime
   createdAt     DateTime       @default(now())
   contributions Contribution[]
 }

@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { prisma } from "./_lib/db.js";
 import { isEnded } from "./_lib/journey.js";
+import { getUserId } from "./_lib/auth.js";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const body = req.body as HandleUploadBody;
@@ -11,9 +12,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       body,
       request: req,
       onBeforeGenerateToken: async (_pathname, clientPayload) => {
-        if (clientPayload !== "new") {
+        // Everyone uploading must be signed in
+        const userId = await getUserId(req);
+        if (!userId) throw new Error("Please sign in first");
+
+        // Joining an existing journey: make sure the link is real and still running
+        if (clientPayload && clientPayload !== "new") {
           const contribution = await prisma.contribution.findUnique({
-            where: { token: clientPayload ?? "" },
+            where: { token: clientPayload },
             include: { journey: true },
           });
           if (!contribution) throw new Error("Invalid link");
@@ -26,7 +32,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         return {
           allowedContentTypes: ["image/jpeg", "image/png", "image/webp"],
-          maximumSizeInBytes: 10 * 1024 * 1024,
+          maximumSizeInBytes: 10 * 1024 * 1024, // 10 MB
           addRandomSuffix: true,
         };
       },

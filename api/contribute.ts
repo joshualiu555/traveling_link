@@ -2,10 +2,16 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { prisma } from "./_lib/db.js";
 import { makeToken } from "./_lib/tokens.js";
 import { isEnded } from "./_lib/journey.js";
+import { getUserId } from "./_lib/auth.js";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
+  }
+
+  const userId = await getUserId(req);
+  if (!userId) {
+    return res.status(401).json({ error: "signin" });
   }
 
   const { token, name, text, photoUrl } = req.body ?? {};

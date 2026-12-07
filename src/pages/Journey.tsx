@@ -1,11 +1,21 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import { upload } from "@vercel/blob/client";
+import { useAuth, useClerk } from "@clerk/react";
 import PassItOn from "../components/PassItOn";
 import StartYourOwn from "../components/StartYourOwn";
+import { saveDraft, takeDraft } from "../lib/draft";
+
+type JourneyDraft = {
+  name: string;
+  text: string;
+  hadPhoto: boolean;
+};
 
 function Journey() {
   const { token } = useParams();
+  const draftKey = `draft:j:${token}`;
+
   const [prompt, setPrompt] = useState("");
   const [count, setCount] = useState(0);
   const [error, setError] = useState("");
@@ -22,12 +32,16 @@ function Journey() {
 
   const [maxChildren, setMaxChildren] = useState<number | null>(1);
   const [linkFull, setLinkFull] = useState(false);
+  const [hideUntilEnd, setHideUntilEnd] = useState(true);
 
   const [photo, setPhoto] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
 
-  const [hideUntilEnd, setHideUntilEnd] = useState(true);
+  const { isSignedIn, isLoaded } = useAuth();
+  const clerk = useClerk();
+  const [pendingSubmit, setPendingSubmit] = useState(false);
 
+  // Load the journey
   useEffect(() => {
     fetch(`/api/journey?token=${token}`)
       .then((res) => res.json())
@@ -46,6 +60,7 @@ function Journey() {
       });
   }, [token]);
 
+  // If this browser already joined from this link, show their own link
   useEffect(() => {
     const mine = localStorage.getItem(`joined:${token}`);
     if (mine) {
@@ -53,6 +68,40 @@ function Journey() {
       setDone(true);
     }
   }, [token]);
+
+  // If the page reloaded during sign-in (e.g. Google), refill the form
+  useEffect(() => {
+    const d = takeDraft<JourneyDraft>(draftKey);
+    if (!d) return;
+
+    setName(d.name);
+    setText(d.text);
+
+    if (d.hadPhoto) {
+      setError("You're signed in! Please pick your photo again, then tap Add to journey.");
+    } else {
+      setPendingSubmit(true);
+    }
+  }, [draftKey]);
+
+  // After signing in, submit automatically
+  useEffect(() => {
+    if (isSignedIn && pendingSubmit) {
+      setPendingSubmit(false);
+      sessionStorage.removeItem(draftKey);
+      submit();
+    }
+  }, [isSignedIn, pendingSubmit]);
+
+  function openSignInHere() {
+    const here = window.location.pathname;
+    clerk.openSignIn({
+      withSignUp: true,
+      forceRedirectUrl: here,
+      signUpForceRedirectUrl: here,
+      appearance: { elements: { footerAction: { display: "none" } } },
+    });
+  }
 
   async function submit() {
     setError("");
@@ -63,6 +112,14 @@ function Journey() {
     }
     if (!text && !photo) {
       setError("Add some text or a photo");
+      return;
+    }
+
+    if (!isLoaded) return;
+    if (!isSignedIn) {
+      saveDraft(draftKey, { name, text, hadPhoto: !!photo });
+      setPendingSubmit(true);
+      openSignInHere();
       return;
     }
 
@@ -185,6 +242,9 @@ function Journey() {
           accept="image/jpeg, image/png, image/webp"
           onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
         />
+        {isLoaded && !isSignedIn && (
+          <p>You'll sign in with your email when you add your piece, so each person gets one spot. No spam, ever.</p>
+        )}
         <button type="submit" disabled={uploading}>
           {uploading ? "Uploading..." : "Add to journey"}
         </button>

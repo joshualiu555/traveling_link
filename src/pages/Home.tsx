@@ -1,6 +1,21 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { upload } from "@vercel/blob/client";
+import { useAuth, useClerk } from "@clerk/react";
 import PassItOn from "../components/PassItOn";
+import { saveDraft, takeDraft } from "../lib/draft";
+
+const DRAFT_KEY = "draft:home";
+
+type HomeDraft = {
+  prompt: string;
+  name: string;
+  text: string;
+  maxHops: string;
+  endsAt: string;
+  maxChildren: string;
+  hideUntilEnd: boolean;
+  hadPhoto: boolean;
+};
 
 function oneWeekFromNow() {
   const d = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
@@ -23,8 +38,51 @@ function Home() {
   const [photo, setPhoto] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  const { isSignedIn, isLoaded } = useAuth();
+  const clerk = useClerk();
+  const [pendingSubmit, setPendingSubmit] = useState(false);
+
+  // If the page reloaded during sign-in (e.g. Google), refill the form
+  useEffect(() => {
+    const d = takeDraft<HomeDraft>(DRAFT_KEY);
+    if (!d) return;
+
+    setPrompt(d.prompt);
+    setName(d.name);
+    setText(d.text);
+    setMaxHops(d.maxHops);
+    setEndsAt(d.endsAt);
+    setMaxChildren(d.maxChildren);
+    setHideUntilEnd(d.hideUntilEnd);
+
+    if (d.hadPhoto) {
+      setError("You're signed in! Please pick your photo again, then tap Start journey.");
+    } else {
+      setPendingSubmit(true);
+    }
+  }, []);
+
+  // After signing in, finish creating the journey automatically
+  useEffect(() => {
+    if (isSignedIn && pendingSubmit) {
+      setPendingSubmit(false);
+      sessionStorage.removeItem(DRAFT_KEY);
+      handleSubmit();
+    }
+  }, [isSignedIn, pendingSubmit]);
+
+  function openSignInHere() {
+    const here = window.location.pathname;
+    clerk.openSignIn({
+      withSignUp: true,
+      forceRedirectUrl: here,
+      signUpForceRedirectUrl: here,
+      appearance: { elements: { footerAction: { display: "none" } } },
+    });
+  }
+
+  async function handleSubmit(e?: React.FormEvent) {
+    e?.preventDefault();
     setError("");
 
     if (!prompt || !name) {
@@ -33,6 +91,17 @@ function Home() {
     }
     if (!text && !photo) {
       setError("Add some text or a photo");
+      return;
+    }
+
+    if (!isLoaded) return;
+    if (!isSignedIn) {
+      saveDraft(DRAFT_KEY, {
+        prompt, name, text, maxHops, endsAt, maxChildren, hideUntilEnd,
+        hadPhoto: !!photo,
+      });
+      setPendingSubmit(true);
+      openSignInHere();
       return;
     }
 
@@ -124,7 +193,7 @@ function Home() {
             <option value="3">3 people</option>
             <option value="4">4 people</option>
             <option value="5">5 people</option>
-            <option value="unlimited">Unlimited</option>
+            <option value="unlimited">Unlimited (good for group chats)</option>
           </select>
         </label>
         <label>
@@ -135,6 +204,10 @@ function Home() {
           />
           Keep contributions hidden until the journey ends
         </label>
+
+        {isLoaded && !isSignedIn && (
+          <p>You'll sign in with your email when you start the journey. No spam, ever.</p>
+        )}
 
         <button type="submit" disabled={uploading}>
           {uploading ? "Uploading..." : "Start journey"}

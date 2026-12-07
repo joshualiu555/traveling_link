@@ -4,6 +4,14 @@ import { makeToken } from "./_lib/tokens.js";
 import { isEnded } from "./_lib/journey.js";
 import { getUserId } from "./_lib/auth.js";
 
+function clean(value: unknown) {
+  return typeof value === "string" && value.trim() ? value.trim().slice(0, 80) : null;
+}
+
+function countryCode(value: unknown) {
+  return typeof value === "string" && /^[A-Z]{2}$/.test(value) ? value : null;
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
@@ -14,7 +22,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(401).json({ error: "signin" });
   }
 
-  const { token, name, text, photoUrl } = req.body ?? {};
+  const { token, name, text, photoUrl, city, country } = req.body ?? {};
   if (!token || !name) {
     return res.status(400).json({ error: "name is required" });
   }
@@ -67,6 +75,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         name,
         text: text || null,
         photoUrl: photoUrl || null,
+        city: clean(city),
+        country: countryCode(country),
       },
     });
     return res.status(201).json({ token: child.token });

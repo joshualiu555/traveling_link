@@ -37,5 +37,7 @@ model Contribution {
   createdAt DateTime       @default(now())
   photoUrl  String?
   userId    String?
+  city      String?
+  country   String?
   @@unique([journeyId, userId])
 }

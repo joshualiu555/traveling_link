@@ -3,6 +3,14 @@ import { prisma } from "./_lib/db.js";
 import { makeToken } from "./_lib/tokens.js";
 import { getUserId } from "./_lib/auth.js";
 
+function clean(value: unknown) {
+  return typeof value === "string" && value.trim() ? value.trim().slice(0, 80) : null;
+}
+
+function countryCode(value: unknown) {
+  return typeof value === "string" && /^[A-Z]{2}$/.test(value) ? value : null;
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
@@ -13,7 +21,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(401).json({ error: "signin" });
   }
 
-  const { prompt, name, text, maxHops, endsAt, maxChildren, photoUrl, hideUntilEnd } = req.body ?? {};
+  const { prompt, name, text, maxHops, endsAt, maxChildren, photoUrl, hideUntilEnd, city, country } = req.body ?? {};
   if (!prompt || !name) {
     return res.status(400).json({ error: "prompt and name are required" });
   }
@@ -51,6 +59,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           photoUrl: photoUrl || null,
           token: makeToken(),
           userId,
+          city: clean(city),
+          country: countryCode(country),
         },
       },
       hideUntilEnd: hideUntilEnd !== false,

@@ -11,8 +11,11 @@ function App() {
   return (
     <>
       {isSignedIn && (
-        <header>
-          <Link to="/">Home</Link> · <Link to="/me">My journeys</Link>
+        <header className="mx-auto flex max-w-md items-center justify-between px-5 pt-4">
+          <nav className="flex gap-5 text-sm font-semibold">
+            <Link to="/" className="hover:text-route">Home</Link>
+            <Link to="/me" className="hover:text-route">My journeys</Link>
+          </nav>
           <UserButton />
         </header>
       )}

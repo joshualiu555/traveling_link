@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { primaryButton, secondaryButton } from "../lib/styles";
 
 type Props = {
   link: string;
@@ -14,7 +15,7 @@ function PassItOn({ link, prompt }: Props) {
       try {
         await navigator.share({ text: message, url: link });
       } catch {
-        // they closed the share menu — do nothing
+        // they closed the share menu
       }
     } else {
       window.location.href = `sms:?&body=${encodeURIComponent(message + " " + link)}`;
@@ -27,10 +28,16 @@ function PassItOn({ link, prompt }: Props) {
   }
 
   return (
-    <div>
-      <p>{link}</p>
-      <button onClick={share}>Pass it on</button>
-      <button onClick={copy}>{copied ? "Copied!" : "Copy link"}</button>
+    <div className="space-y-3">
+      <p className="break-all rounded-xl border border-mist bg-white px-4 py-3 font-semibold">
+        {link}
+      </p>
+      <button className={primaryButton} onClick={share}>
+        Pass it on
+      </button>
+      <button className={secondaryButton} onClick={copy}>
+        {copied ? "Copied" : "Copy link"}
+      </button>
     </div>
   );
 }

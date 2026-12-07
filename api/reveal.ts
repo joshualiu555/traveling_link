@@ -43,6 +43,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       photoUrl: c.photoUrl,
       from: c.parent?.name ?? null,
       createdAt: c.createdAt,
+      city: c.city,
+      country: c.country,
     })),
   });
 }

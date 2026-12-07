@@ -9,7 +9,16 @@ type Item = {
   skipped: boolean;
   from: string | null;
   photoUrl: string | null;
+  city: string | null;
+  country: string | null;
 };
+
+function placeLabel(city: string | null, country: string | null) {
+  const countryName = country
+    ? new Intl.DisplayNames(["en"], { type: "region" }).of(country) ?? country
+    : null;
+  return [city, countryName].filter(Boolean).join(", ");
+}
 
 function Reveal() {
   const { token } = useParams();
@@ -60,18 +69,25 @@ function Reveal() {
 
       <ol>
         {items.map((item) => (
-          <li key={item.id}>
-            <strong>{item.name}</strong>
-            {item.from ? ` (from ${item.from})` : " (started it)"}
-            {item.skipped ? (
-              <p><em>Passed it on</em></p>
-            ) : (
-              <>
-                {item.photoUrl && <img src={item.photoUrl} alt="" style={{ maxWidth: "100%" }} />}
-                {item.text && <p>{item.text}</p>}
-              </>
-            )}
-          </li>
+        <li key={item.id}>
+          <strong>{item.name}</strong>
+          {item.from ? ` (from ${item.from})` : " (started it)"}
+
+          {(item.city || item.country) && (
+            <p className="text-sm text-ink/60">
+              {placeLabel(item.city, item.country)}
+            </p>
+          )}
+
+          {item.skipped ? (
+            <p><em>Passed it on</em></p>
+          ) : (
+            <>
+              {item.photoUrl && <img src={item.photoUrl} alt="" style={{ maxWidth: "100%" }} />}
+              {item.text && <p>{item.text}</p>}
+            </>
+          )}
+        </li>
         ))}
       </ol>
       <StartYourOwn

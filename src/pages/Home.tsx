@@ -2,9 +2,14 @@ import { useEffect, useState } from "react";
 import { upload } from "@vercel/blob/client";
 import { useAuth, useClerk } from "@clerk/react";
 import PassItOn from "../components/PassItOn";
+import Page from "../components/Page";
+import Stop from "../components/Stop";
+import LocationField, { type Place } from "../components/LocationField";
 import { saveDraft, takeDraft } from "../lib/draft";
+import * as s from "../lib/styles";
 
 const DRAFT_KEY = "draft:home";
+const EMPTY_PLACE: Place = { city: "", country: "" };
 
 type HomeDraft = {
   prompt: string;
@@ -15,6 +20,7 @@ type HomeDraft = {
   maxChildren: string;
   hideUntilEnd: boolean;
   hadPhoto: boolean;
+  place: Place;
 };
 
 function oneWeekFromNow() {
@@ -37,6 +43,7 @@ function Home() {
 
   const [photo, setPhoto] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [place, setPlace] = useState<Place>(EMPTY_PLACE);
 
   const { isSignedIn, isLoaded } = useAuth();
   const clerk = useClerk();
@@ -54,6 +61,7 @@ function Home() {
     setEndsAt(d.endsAt);
     setMaxChildren(d.maxChildren);
     setHideUntilEnd(d.hideUntilEnd);
+    setPlace({ ...EMPTY_PLACE, ...d.place });
 
     if (d.hadPhoto) {
       setError("You're signed in! Please pick your photo again, then tap Start journey.");
@@ -99,6 +107,7 @@ function Home() {
       saveDraft(DRAFT_KEY, {
         prompt, name, text, maxHops, endsAt, maxChildren, hideUntilEnd,
         hadPhoto: !!photo,
+        place,
       });
       setPendingSubmit(true);
       openSignInHere();
@@ -135,6 +144,8 @@ function Home() {
         maxChildren,
         hideUntilEnd,
         photoUrl,
+        city: place.city,
+        country: place.country,
       }),
     });
     const data = await res.json();
@@ -149,45 +160,100 @@ function Home() {
 
   if (link) {
     return (
-      <main>
-        <h1>Your journey has started!</h1>
-        <p>Send this link to someone:</p>
-        <PassItOn link={link} prompt={prompt} />
-        <p>
-          <a href={"/r/" + link.split("/j/")[1]}>
-            {hideUntilEnd
-              ? "Your reveal page (unlocks when the journey ends)"
-              : "See the journey so far"}
-          </a>
-        </p>
-      </main>
+      <Page>
+        <Stop>
+          <h1 className="text-3xl font-extrabold leading-tight">Your journey has started</h1>
+          <p className={`mt-2 ${s.note}`}>"{prompt}"</p>
+        </Stop>
+        <Stop here last>
+          <p className="mb-3 font-semibold">Send your link to the first person.</p>
+          <PassItOn link={link} prompt={prompt} />
+          <p className="mt-5">
+            <a className={s.link} href={"/r/" + link.split("/j/")[1]}>
+              {hideUntilEnd ? "Your reveal page (opens when the journey ends)" : "See the journey so far"}
+            </a>
+          </p>
+        </Stop>
+      </Page>
     );
   }
 
   return (
-    <main>
-      <h1>The Traveling Link</h1>
-      <form onSubmit={handleSubmit}>
-        <input placeholder="Prompt (e.g. Share a favorite memory)" value={prompt} onChange={(e) => setPrompt(e.target.value)} />
-        <input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} />
-        <textarea placeholder="Your contribution" value={text} onChange={(e) => setText(e.target.value)} />
-        <input
-          type="file"
-          accept="image/jpeg, image/png, image/webp"
-          onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
-        />
+    <Page>
+      <h1 className="text-4xl font-extrabold leading-none tracking-tight">The Traveling Link</h1>
+      <p className="mt-3 text-lg text-ink/70">
+        Start something, pass it to a friend, and see how far it travels.
+      </p>
 
-        <label>
-          Ends at
-          <input type="datetime-local" required value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
-        </label>
-        <label>
-          End early after this many contributions (optional)
-          <input type="number" min="2" value={maxHops} onChange={(e) => setMaxHops(e.target.value)} />
-        </label>
-        <label>
-          Each person can pass it to
-          <select value={maxChildren} onChange={(e) => setMaxChildren(e.target.value)}>
+      <form onSubmit={handleSubmit} className="mt-10">
+        <Stop>
+          <label className={s.label} htmlFor="prompt">Your prompt</label>
+          <input
+            id="prompt"
+            className={s.input}
+            placeholder="Share the best part of your day"
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+          />
+        </Stop>
+
+        <Stop>
+          <label className={s.label} htmlFor="name">Your name</label>
+          <input id="name" className={s.input} value={name} onChange={(e) => setName(e.target.value)} />
+
+          <label className={`mt-4 ${s.label}`} htmlFor="text">The first piece</label>
+          <textarea
+            id="text"
+            rows={4}
+            className={s.input}
+            placeholder="Write your answer to the prompt"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <input
+            type="file"
+            accept="image/jpeg, image/png, image/webp"
+            className={s.fileInput}
+            onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+          />
+
+          <LocationField place={place} onChange={setPlace} />
+        </Stop>
+
+        <Stop>
+          <p className={s.label}>How it travels</p>
+
+          <label className={`mt-3 ${s.note}`} htmlFor="endsAt">Ends at</label>
+          <input
+            id="endsAt"
+            type="datetime-local"
+            required
+            className={s.input}
+            value={endsAt}
+            onChange={(e) => setEndsAt(e.target.value)}
+          />
+
+          <label className={`mt-3 block ${s.note}`} htmlFor="maxHops">
+            End early after this many contributions (optional)
+          </label>
+          <input
+            id="maxHops"
+            type="number"
+            min="2"
+            className={s.input}
+            value={maxHops}
+            onChange={(e) => setMaxHops(e.target.value)}
+          />
+
+          <label className={`mt-3 block ${s.note}`} htmlFor="maxChildren">
+            Each person can pass it to
+          </label>
+          <select
+            id="maxChildren"
+            className={s.input}
+            value={maxChildren}
+            onChange={(e) => setMaxChildren(e.target.value)}
+          >
             <option value="1">1 person (a chain)</option>
             <option value="2">2 people</option>
             <option value="3">3 people</option>
@@ -195,26 +261,31 @@ function Home() {
             <option value="5">5 people</option>
             <option value="unlimited">Unlimited (good for group chats)</option>
           </select>
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={hideUntilEnd}
-            onChange={(e) => setHideUntilEnd(e.target.checked)}
-          />
-          Keep contributions hidden until the journey ends
-        </label>
 
-        {isLoaded && !isSignedIn && (
-          <p>You'll sign in with your email when you start the journey. No spam, ever.</p>
-        )}
+          <label className="mt-4 flex items-start gap-3">
+            <input
+              type="checkbox"
+              className="mt-1 h-5 w-5 accent-route"
+              checked={hideUntilEnd}
+              onChange={(e) => setHideUntilEnd(e.target.checked)}
+            />
+            <span>Keep contributions hidden until the journey ends</span>
+          </label>
+        </Stop>
 
-        <button type="submit" disabled={uploading}>
-          {uploading ? "Uploading..." : "Start journey"}
-        </button>
+        <Stop here last>
+          {isLoaded && !isSignedIn && (
+            <p className={`mb-3 ${s.note}`}>
+              You'll sign in with your email when you start the journey. No spam, ever.
+            </p>
+          )}
+          <button type="submit" disabled={uploading} className={s.primaryButton}>
+            {uploading ? "Uploading..." : "Start journey"}
+          </button>
+          {error && <p className={s.errorBox}>{error}</p>}
+        </Stop>
       </form>
-      {error && <p>{error}</p>}
-    </main>
+    </Page>
   );
 }
 

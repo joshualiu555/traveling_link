@@ -4,12 +4,16 @@ import { upload } from "@vercel/blob/client";
 import { useAuth, useClerk } from "@clerk/react";
 import PassItOn from "../components/PassItOn";
 import StartYourOwn from "../components/StartYourOwn";
+import LocationField, { type Place } from "../components/LocationField";
 import { saveDraft, takeDraft } from "../lib/draft";
+
+const EMPTY_PLACE: Place = { city: "", country: "" };
 
 type JourneyDraft = {
   name: string;
   text: string;
   hadPhoto: boolean;
+  place: Place;
 };
 
 function Journey() {
@@ -22,6 +26,7 @@ function Journey() {
 
   const [name, setName] = useState("");
   const [text, setText] = useState("");
+  const [place, setPlace] = useState<Place>(EMPTY_PLACE);
   const [done, setDone] = useState(false);
   const [returning, setReturning] = useState(false);
   const [forwarding, setForwarding] = useState(false);
@@ -76,6 +81,7 @@ function Journey() {
 
     setName(d.name);
     setText(d.text);
+    setPlace({ ...EMPTY_PLACE, ...d.place });
 
     if (d.hadPhoto) {
       setError("You're signed in! Please pick your photo again, then tap Add to journey.");
@@ -117,7 +123,7 @@ function Journey() {
 
     if (!isLoaded) return;
     if (!isSignedIn) {
-      saveDraft(draftKey, { name, text, hadPhoto: !!photo });
+      saveDraft(draftKey, { name, text, hadPhoto: !!photo, place });
       setPendingSubmit(true);
       openSignInHere();
       return;
@@ -144,7 +150,14 @@ function Journey() {
     const res = await fetch("/api/contribute", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token, name, text, photoUrl }),
+      body: JSON.stringify({
+        token,
+        name,
+        text,
+        photoUrl,
+        city: place.city,
+        country: place.country,
+      }),
     });
     const data = await res.json();
     setUploading(false);
@@ -243,6 +256,9 @@ function Journey() {
           accept="image/jpeg, image/png, image/webp"
           onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
         />
+
+        <LocationField place={place} onChange={setPlace} />
+
         {isLoaded && !isSignedIn && (
           <p>You'll sign in with your email when you add your piece, so each person gets one spot. No spam, ever.</p>
         )}

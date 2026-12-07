@@ -36,4 +36,6 @@ model Contribution {
   skipped   Boolean        @default(false)
   createdAt DateTime       @default(now())
   photoUrl  String?
+  userId    String?
+  @@unique([journeyId, userId])
 }

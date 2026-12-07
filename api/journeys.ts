@@ -50,6 +50,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           text: text || null,
           photoUrl: photoUrl || null,
           token: makeToken(),
+          userId,
         },
       },
       hideUntilEnd: hideUntilEnd !== false,

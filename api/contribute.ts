@@ -33,6 +33,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(404).json({ error: "Journey not found" });
   }
 
+  // Already in this journey? Give them back their own link.
+  const existing = await prisma.contribution.findUnique({
+    where: { journeyId_userId: { journeyId: parent.journeyId, userId } },
+  });
+  if (existing) {
+    return res.status(409).json({ error: "already", token: existing.token });
+  }
+
   const count = await prisma.contribution.count({
     where: { journeyId: parent.journeyId, skipped: false },
   });
@@ -49,16 +57,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 
-  const child = await prisma.contribution.create({
-    data: {
-      token: makeToken(),
-      journeyId: parent.journeyId,
-      parentId: parent.id,
-      name,
-      text: text || null,
-      photoUrl: photoUrl || null,
-    },
-  });
-
-  return res.status(201).json({ token: child.token });
+  try {
+    const child = await prisma.contribution.create({
+      data: {
+        token: makeToken(),
+        journeyId: parent.journeyId,
+        parentId: parent.id,
+        userId,
+        name,
+        text: text || null,
+        photoUrl: photoUrl || null,
+      },
+    });
+    return res.status(201).json({ token: child.token });
+  } catch (err: any) {
+    // Two submits at the same instant: the database blocked the second one
+    if (err?.code === "P2002") {
+      const mine = await prisma.contribution.findUnique({
+        where: { journeyId_userId: { journeyId: parent.journeyId, userId } },
+      });
+      return res.status(409).json({ error: "already", token: mine?.token });
+    }
+    throw err;
+  }
 }

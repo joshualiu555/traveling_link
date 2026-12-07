@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { prisma } from "./_lib/db.js";
 import { isEnded } from "./_lib/journey.js";
+import { getUserId } from "./_lib/auth.js";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const token = req.query.token as string;
@@ -9,7 +10,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     where: { token },
     include: { journey: true },
   });
-
   if (!contribution) {
     return res.status(404).json({ error: "Journey not found" });
   }
@@ -18,10 +18,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const count = await prisma.contribution.count({
     where: { journeyId: journey.id, skipped: false },
   });
-
   const used = await prisma.contribution.count({
     where: { parentId: contribution.id },
   });
+
+  // If signed in, find this person's own spot in the journey
+  const userId = await getUserId(req);
+  const mine = userId
+    ? await prisma.contribution.findUnique({
+        where: { journeyId_userId: { journeyId: journey.id, userId } },
+      })
+    : null;
 
   return res.json({
     prompt: journey.prompt,
@@ -32,5 +39,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     maxChildren: journey.maxChildren,
     linkFull: journey.maxChildren !== null && used >= journey.maxChildren,
     hideUntilEnd: journey.hideUntilEnd,
+    myToken: mine?.token ?? null,
   });
 }

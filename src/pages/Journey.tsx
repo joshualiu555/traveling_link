@@ -23,6 +23,7 @@ function Journey() {
   const [name, setName] = useState("");
   const [text, setText] = useState("");
   const [done, setDone] = useState(false);
+  const [returning, setReturning] = useState(false);
   const [forwarding, setForwarding] = useState(false);
   const [myLink, setMyLink] = useState("");
 
@@ -41,33 +42,32 @@ function Journey() {
   const clerk = useClerk();
   const [pendingSubmit, setPendingSubmit] = useState(false);
 
-  // Load the journey
+  function showMyLink(myToken: string, alreadyIn: boolean) {
+    setMyLink(window.location.origin + "/j/" + myToken);
+    setReturning(alreadyIn);
+    setDone(true);
+  }
+
+  // Load the journey (again after signing in, to find out if you're already in)
   useEffect(() => {
     fetch(`/api/journey?token=${token}`)
       .then((res) => res.json())
       .then((data) => {
-        if (data.error) setError(data.error);
-        else {
-          setPrompt(data.prompt);
-          setCount(data.count);
-          setMaxHops(data.maxHops);
-          setEndsAt(data.endsAt);
-          setEnded(data.ended);
-          setMaxChildren(data.maxChildren);
-          setLinkFull(data.linkFull);
-          setHideUntilEnd(data.hideUntilEnd);
+        if (data.error) {
+          setError(data.error);
+          return;
         }
+        setPrompt(data.prompt);
+        setCount(data.count);
+        setMaxHops(data.maxHops);
+        setEndsAt(data.endsAt);
+        setEnded(data.ended);
+        setMaxChildren(data.maxChildren);
+        setLinkFull(data.linkFull);
+        setHideUntilEnd(data.hideUntilEnd);
+        if (data.myToken) showMyLink(data.myToken, true);
       });
-  }, [token]);
-
-  // If this browser already joined from this link, show their own link
-  useEffect(() => {
-    const mine = localStorage.getItem(`joined:${token}`);
-    if (mine) {
-      setMyLink(window.location.origin + "/j/" + mine);
-      setDone(true);
-    }
-  }, [token]);
+  }, [token, isSignedIn]);
 
   // If the page reloaded during sign-in (e.g. Google), refill the form
   useEffect(() => {
@@ -149,25 +149,26 @@ function Journey() {
     const data = await res.json();
     setUploading(false);
 
+    if (res.status === 409 && data.token) {
+      showMyLink(data.token, true);
+      return;
+    }
     if (!res.ok) {
       setError(data.error);
       return;
     }
-    setMyLink(window.location.origin + "/j/" + data.token);
-    localStorage.setItem(`joined:${token}`, data.token);
-    setDone(true);
+    showMyLink(data.token, false);
   }
 
   if (error && !prompt) return <p>{error}</p>;
   if (!prompt) return <p>Loading...</p>;
 
   if (ended) {
-    const mine = localStorage.getItem(`joined:${token}`);
     return (
       <main>
         <h1>{prompt}</h1>
         <p>This journey has ended with {count} {count === 1 ? "contribution" : "contributions"}.</p>
-        {mine && <a href={"/r/" + mine}>See the reveal</a>}
+        {myLink && <a href={"/r/" + myLink.split("/j/")[1]}>See the reveal</a>}
         <StartYourOwn message="This one's finished, but you can start your own." />
       </main>
     );
@@ -176,7 +177,7 @@ function Journey() {
   if (done) {
     return (
       <main>
-        <h1>Thanks for adding to the journey!</h1>
+        <h1>{returning ? "You're already part of this journey!" : "Thanks for adding to the journey!"}</h1>
         <p>Here's your own link to pass on:</p>
         <p>
           You can pass it to{" "}

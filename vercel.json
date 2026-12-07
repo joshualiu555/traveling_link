@@ -1,6 +1,7 @@
 {
   "rewrites": [
     { "source": "/j/:id", "destination": "/index.html" },
-    { "source": "/r/:id", "destination": "/index.html" }
+    { "source": "/r/:id", "destination": "/index.html" },
+    { "source": "/me", "destination": "/index.html" }
   ]
 }

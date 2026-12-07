@@ -1,0 +1,30 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Journey {
+  id            String         @id @default(cuid())
+  title         String
+  prompt        String         @default("")
+  createdAt     DateTime       @default(now())
+  contributions Contribution[]
+}
+
+model Contribution {
+  id        String   @id @default(cuid())
+  journeyId String
+  journey   Journey  @relation(fields: [journeyId], references: [id])
+  name      String
+  text      String
+  createdAt DateTime @default(now())
+}

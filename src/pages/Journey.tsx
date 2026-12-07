@@ -55,6 +55,9 @@ function Journey() {
         <button onClick={() => navigator.clipboard.writeText(myLink)}>
           Copy link
         </button>
+        <p>
+          <a href={"/r/" + myLink.split("/j/")[1]}>See the journey so far</a>
+        </p>
       </main>
     );
   }

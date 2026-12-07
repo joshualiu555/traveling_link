@@ -62,7 +62,7 @@ function Home() {
           <input type="datetime-local" required value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
         </label>
         <label>
-          End early after this many people (optional)
+          End early after this many contributions (optional).
           <input type="number" min="2" value={maxHops} onChange={(e) => setMaxHops(e.target.value)} />
         </label>
         <button type="submit">Start journey</button>

@@ -16,7 +16,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const journey = contribution.journey;
   const count = await prisma.contribution.count({
-    where: { journeyId: journey.id },
+    where: { journeyId: journey.id, skipped: false },
   });
 
   return res.json({

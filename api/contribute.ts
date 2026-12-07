@@ -25,7 +25,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const count = await prisma.contribution.count({
-    where: { journeyId: parent.journeyId },
+    where: { journeyId: parent.journeyId, skipped: false },
   });
   if (isEnded(parent.journey, count)) {
     return res.status(400).json({ error: "This journey has ended" });

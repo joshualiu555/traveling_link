@@ -79,7 +79,7 @@ function Journey() {
   return (
     <main>
       <h1>{prompt}</h1>
-      <p>{count} {count === 1 ? "person has" : "people have"} been part of this journey.</p>
+      <p>{count} {count === 1 ? "person has" : "people have"} added to this journey.</p>
       <p>Ends {new Date(endsAt!).toLocaleString()}</p>
       {maxHops && <p>{maxHops - count} spots left</p>}
 

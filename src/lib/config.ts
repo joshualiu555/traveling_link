@@ -1,0 +1,1 @@
+export const COFFEE_URL = "https://buymeacoffee.com/joshualiu";

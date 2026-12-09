@@ -4,6 +4,7 @@ import Page from "../components/Page";
 import Stop from "../components/Stop";
 import StartYourOwn from "../components/StartYourOwn";
 import * as s from "../lib/styles";
+import Support from "../components/Support";
 
 type Item = {
   id: string;
@@ -17,9 +18,10 @@ type Item = {
   city: string | null;
   region: string | null;
   country: string | null;
+  createdAt: string;
 };
 
-type View = "route" | "board";
+type View = "route" | "board" | "stats";
 
 function placeLabel(city: string | null, region: string | null, country: string | null) {
   const countryName = country
@@ -39,10 +41,10 @@ function Photo({ url, onZoom, className }: { url: string; onZoom: (url: string) 
 
 // ---------- Route view ----------
 
-function StopCard({ item }: { item: Item }) {
+function StopCard({ item, onSelect }: { item: Item; onSelect: (id: string) => void }) {
   const place = placeLabel(item.city, item.region, item.country);
   return (
-    <article>
+    <button type="button" onClick={() => onSelect(item.id)} className="block w-full text-left">
       <h3 className="text-lg font-extrabold leading-tight">
         {item.name}
         {item.isMine && <span className="ml-2 text-sm font-semibold text-ink/60">(you)</span>}
@@ -51,7 +53,7 @@ function StopCard({ item }: { item: Item }) {
         {item.from ? `Passed on by ${item.from}` : "Started the journey"}
       </p>
       {place && <p className={s.note}>{place}</p>}
-    </article>
+    </button>
   );
 }
 
@@ -61,24 +63,25 @@ function countStops(item: Item, kidsOf: (id: string) => Item[]): number {
 
 const MAX_INDENT_DEPTH = 3;
 
-function Route({
-  item,
-  kidsOf,
-  depth = 0,
-}: {
-  item: Item;
+// What every level of the route needs to know
+type TrackProps = {
   kidsOf: (id: string) => Item[];
-  depth?: number;
-}) {
-  const kids = kidsOf(item.id);
+  highlight: Set<string>;
+  onSelect: (id: string) => void;
+};
+
+function Route({ item, depth = 0, ...track }: TrackProps & { item: Item; depth?: number }) {
+  const kids = track.kidsOf(item.id);
+  const tone =
+    track.highlight.size === 0 ? "normal" : track.highlight.has(item.id) ? "active" : "dim";
 
   return (
     <div>
-      <Stop here={item.isMine} last={kids.length === 0}>
-        <StopCard item={item} />
+      <Stop here={item.isMine} last={kids.length === 0} tone={tone}>
+        <StopCard item={item} onSelect={track.onSelect} />
       </Stop>
 
-      {kids.length === 1 && <Route item={kids[0]} kidsOf={kidsOf} depth={depth} />}
+      {kids.length === 1 && <Route item={kids[0]} depth={depth} {...track} />}
 
       {kids.length > 1 && (
         <div className={depth < MAX_INDENT_DEPTH ? "ml-3" : ""}>
@@ -91,8 +94,8 @@ function Route({
               item={k}
               index={i}
               total={kids.length}
-              kidsOf={kidsOf}
               depth={depth + 1}
+              {...track}
             />
           ))}
         </div>
@@ -105,19 +108,20 @@ function Branch({
   item,
   index,
   total,
-  kidsOf,
   depth,
-}: {
-  item: Item;
-  index: number;
-  total: number;
-  kidsOf: (id: string) => Item[];
-  depth: number;
-}) {
+  ...track
+}: TrackProps & { item: Item; index: number; total: number; depth: number }) {
+  const contains = (i: Item, test: (x: Item) => boolean): boolean =>
+    test(i) || track.kidsOf(i.id).some((k) => contains(k, test));
+
   // Open the first path automatically, and any path that contains your own stop
-  const containsMe = (i: Item): boolean => i.isMine || kidsOf(i.id).some(containsMe);
-  const [open, setOpen] = useState(index === 0 || containsMe(item));
-  const stops = countStops(item, kidsOf);
+  const [open, setOpen] = useState(index === 0 || contains(item, (x) => x.isMine));
+  const stops = countStops(item, track.kidsOf);
+
+  // When a highlighted path runs through this branch, open it
+  useEffect(() => {
+    if (contains(item, (x) => track.highlight.has(x.id))) setOpen(true);
+  }, [track.highlight]);
 
   return (
     <div className="mb-4 border-l-4 border-route/20 pl-3">
@@ -130,7 +134,7 @@ function Branch({
           >
             Path {index + 1} of {total} (hide)
           </button>
-          <Route item={item} kidsOf={kidsOf} depth={depth} />
+          <Route item={item} depth={depth} {...track} />
         </>
       ) : (
         <button
@@ -218,6 +222,120 @@ function Lightbox({ url, onClose }: { url: string; onClose: () => void }) {
   );
 }
 
+// ---------- Stats view ----------
+
+function formatDuration(ms: number) {
+  const minutes = Math.round(ms / 60000);
+  if (minutes < 60) return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return `${hours} ${hours === 1 ? "hour" : "hours"}`;
+  const days = Math.round(hours / 24);
+  return `${days} days`;
+}
+
+function countryName(code: string) {
+  return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
+}
+
+function Stats({
+  items,
+  kidsOf,
+  start,
+}: {
+  items: Item[];
+  kidsOf: (id: string) => Item[];
+  start: Item;
+}) {
+  const people = items.filter((i) => !i.skipped);
+  const paths = items.filter((i) => kidsOf(i.id).length === 0).length;
+
+  // Longest chain: count stops along the deepest path
+  const longest = (item: Item): number =>
+    1 + Math.max(0, ...kidsOf(item.id).map(longest));
+  const longestChain = longest(start);
+
+  // Biggest split: the person whose link went to the most people
+  const biggest = items.reduce(
+    (best, i) => (kidsOf(i.id).length > kidsOf(best.id).length ? i : best),
+    start
+  );
+  const biggestCount = kidsOf(biggest.id).length;
+
+  // Places
+  const countryCodes = [...new Set(items.map((i) => i.country).filter(Boolean))] as string[];
+  const cities = new Set(
+    items.filter((i) => i.city).map((i) => `${i.city}|${i.country ?? ""}`.toLowerCase())
+  ).size;
+
+  // Timing
+  const times = items.map((i) => new Date(i.createdAt).getTime()).sort((a, b) => a - b);
+  const totalTime = times[times.length - 1] - times[0];
+
+  const byId = new Map(items.map((i) => [i.id, i]));
+  let fastest: { from: Item; to: Item; ms: number } | null = null;
+  for (const i of items) {
+    if (!i.parentId) continue;
+    const parent = byId.get(i.parentId);
+    if (!parent) continue;
+    const ms = new Date(i.createdAt).getTime() - new Date(parent.createdAt).getTime();
+    if (!fastest || ms < fastest.ms) fastest = { from: parent, to: i, ms };
+  }
+
+  const photos = people.filter((i) => i.photoUrl).length;
+
+  const rows: { label: string; value: string; detail?: string }[] = [
+    { label: "People who added to it", value: String(people.length) },
+    { label: "Separate paths", value: String(paths) },
+    { label: "Longest chain", value: `${longestChain} ${longestChain === 1 ? "stop" : "stops"}` },
+  ];
+
+  if (biggestCount > 1) {
+    rows.push({
+      label: "Biggest split",
+      value: `${biggestCount} people`,
+      detail: `${biggest.name} passed it to ${biggestCount} people`,
+    });
+  }
+
+  if (countryCodes.length > 0) {
+    rows.push({
+      label: "Countries",
+      value: String(countryCodes.length),
+      detail: countryCodes.map(countryName).sort().join(", "),
+    });
+  }
+  if (cities > 0) {
+    rows.push({ label: "Cities", value: String(cities) });
+  }
+
+  if (items.length > 1) {
+    rows.push({ label: "Time from first to last stop", value: formatDuration(totalTime) });
+  }
+  if (fastest) {
+    rows.push({
+      label: "Fastest pass-along",
+      value: formatDuration(fastest.ms),
+      detail: `${fastest.from.name} to ${fastest.to.name}`,
+    });
+  }
+
+  rows.push({ label: "Photos shared", value: String(photos) });
+
+  return (
+    <dl className="divide-y divide-mist rounded-2xl bg-white">
+      {rows.map((r) => (
+        <div key={r.label} className="flex items-baseline justify-between gap-4 px-5 py-4">
+          <dt>
+            <span className="font-semibold">{r.label}</span>
+            {r.detail && <span className={`block ${s.note}`}>{r.detail}</span>}
+          </dt>
+          <dd className="shrink-0 text-right text-xl font-extrabold text-route">{r.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 // ---------- The page ----------
 
 function Reveal() {
@@ -230,6 +348,7 @@ function Reveal() {
 
   const [view, setView] = useState<View>("route");
   const [zoomed, setZoomed] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
 
   useEffect(() => {
     fetch(`/api/reveal?token=${token}`)
@@ -279,6 +398,7 @@ function Reveal() {
     );
   }
 
+  // Who came after whom
   const kidsMap = new Map<string, Item[]>();
   for (const item of items) {
     if (!item.parentId) continue;
@@ -287,6 +407,21 @@ function Reveal() {
   const kidsOf = (id: string) => kidsMap.get(id) ?? [];
   const start = items.find((i) => !i.parentId);
 
+  // Path tracker: walk up from the selected stop to the start
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const path: Item[] = [];
+  let cursor = selected ? byId.get(selected) : undefined;
+  while (cursor) {
+    path.unshift(cursor);
+    cursor = cursor.parentId ? byId.get(cursor.parentId) : undefined;
+  }
+  const highlight = new Set(path.map((i) => i.id));
+  const mine = items.find((i) => i.isMine);
+
+  // Tapping the selected stop again clears it
+  const onSelect = (id: string) => setSelected((cur) => (cur === id ? null : id));
+
+  // Summary sentence
   const people = items.filter((i) => !i.skipped).length;
   const paths = items.filter((i) => kidsOf(i.id).length === 0).length;
   const countries = new Set(items.map((i) => i.country).filter(Boolean)).size;
@@ -299,6 +434,7 @@ function Reveal() {
   const tabs: { id: View; label: string }[] = [
     { id: "route", label: "Route" },
     { id: "board", label: "Board" },
+    { id: "stats", label: "Stats" },
   ];
 
   return (
@@ -325,10 +461,43 @@ function Reveal() {
         ))}
       </div>
 
-      {view === "route" && start && <Route item={start} kidsOf={kidsOf} />}
+      {view === "route" && start && (
+        <>
+          <div className="mb-6 flex flex-wrap items-center gap-3">
+            {path.length > 0 ? (
+              <div className="w-full rounded-2xl bg-white px-4 py-3">
+                <p className={s.note}>Path to {path[path.length - 1].name}</p>
+                <p className="font-semibold">{path.map((i) => i.name).join(" → ")}</p>
+                <button
+                  type="button"
+                  onClick={() => setSelected(null)}
+                  className={`mt-1 text-sm ${s.link}`}
+                >
+                  Clear
+                </button>
+              </div>
+            ) : (
+              <p className={s.note}>Tap anyone to see the path the link took to reach them.</p>
+            )}
+            {mine && path[path.length - 1]?.id !== mine.id && (
+              <button
+                type="button"
+                onClick={() => setSelected(mine.id)}
+                className={`text-sm ${s.link}`}
+              >
+                Show my path
+              </button>
+            )}
+          </div>
+          <Route item={start} kidsOf={kidsOf} highlight={highlight} onSelect={onSelect} />
+        </>
+      )}
       {view === "board" && <Board items={items} onZoom={setZoomed} />}
+      {view === "stats" && start && <Stats items={items} kidsOf={kidsOf} start={start} />}
 
       <StartYourOwn big message="Pick a prompt, add the first piece and see how far your link travels." />
+
+      <Support />
 
       {zoomed && <Lightbox url={zoomed} onClose={() => setZoomed(null)} />}
     </Page>

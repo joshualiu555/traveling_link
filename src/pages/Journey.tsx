@@ -17,6 +17,7 @@ type JourneyDraft = {
   text: string;
   hadPhoto: boolean;
   place: Place;
+  anonymous: boolean;
 };
 
 function Journey() {
@@ -28,6 +29,7 @@ function Journey() {
   const [error, setError] = useState("");
 
   const [name, setName] = useState("");
+  const [anonymous, setAnonymous] = useState(false);
   const [text, setText] = useState("");
   const [place, setPlace] = useState<Place>(EMPTY_PLACE);
   const [done, setDone] = useState(false);
@@ -85,6 +87,7 @@ function Journey() {
     setName(d.name);
     setText(d.text);
     setPlace({ ...EMPTY_PLACE, ...d.place });
+    setAnonymous(d.anonymous ?? false);
 
     if (d.hadPhoto) {
       setError("You're signed in! Please pick your photo again, then tap Add to journey.");
@@ -115,8 +118,8 @@ function Journey() {
   async function submit() {
     setError("");
 
-    if (!name) {
-      setError("Add your name first");
+    if (!anonymous && !name) {
+      setError("Add your name, or post anonymously");
       return;
     }
     if (!text && !photo) {
@@ -126,7 +129,7 @@ function Journey() {
 
     if (!isLoaded) return;
     if (!isSignedIn) {
-      saveDraft(draftKey, { name, text, hadPhoto: !!photo, place });
+      saveDraft(draftKey, { name, text, hadPhoto: !!photo, place, anonymous });
       setPendingSubmit(true);
       openSignInHere();
       return;
@@ -160,6 +163,7 @@ function Journey() {
         photoUrl,
         city: place.city,
         country: place.country,
+        anonymous,
       }),
     });
     const data = await res.json();
@@ -304,7 +308,23 @@ function Journey() {
       >
         <Stop>
           <label className={s.label} htmlFor="name">Your name</label>
-          <input id="name" className={s.input} value={name} onChange={(e) => setName(e.target.value)} />
+          <input
+            id="name"
+            className={`${s.input} disabled:bg-paper disabled:text-ink/40`}
+            value={anonymous ? "" : name}
+            placeholder={anonymous ? "Posting anonymously" : ""}
+            disabled={anonymous}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <label className="mt-2 flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-route"
+              checked={anonymous}
+              onChange={(e) => setAnonymous(e.target.checked)}
+            />
+            Post anonymously
+          </label>
 
           <label className={`mt-4 ${s.label}`} htmlFor="text">Your piece</label>
           <textarea

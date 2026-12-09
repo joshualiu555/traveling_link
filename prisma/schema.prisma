@@ -39,5 +39,6 @@ model Contribution {
   userId    String?
   city      String?
   country   String?
+  anonymous Boolean  @default(false)
   @@unique([journeyId, userId])
 }

@@ -14,6 +14,7 @@ const EMPTY_PLACE: Place = { city: "", country: "" };
 type HomeDraft = {
   prompt: string;
   name: string;
+  anonymous: boolean;
   text: string;
   maxHops: string;
   endsAt: string;
@@ -32,6 +33,7 @@ function oneWeekFromNow() {
 function Home() {
   const [prompt, setPrompt] = useState("");
   const [name, setName] = useState("");
+  const [anonymous, setAnonymous] = useState(false);
   const [text, setText] = useState("");
   const [link, setLink] = useState("");
   const [error, setError] = useState("");
@@ -56,6 +58,7 @@ function Home() {
 
     setPrompt(d.prompt);
     setName(d.name);
+    setAnonymous(d.anonymous ?? false);
     setText(d.text);
     setMaxHops(d.maxHops);
     setEndsAt(d.endsAt);
@@ -93,8 +96,8 @@ function Home() {
     e?.preventDefault();
     setError("");
 
-    if (!prompt || !name) {
-      setError("Add a prompt and your name first");
+    if (!prompt || (!anonymous && !name)) {
+      setError("Add a prompt and your name, or post anonymously");
       return;
     }
     if (!text && !photo) {
@@ -105,7 +108,7 @@ function Home() {
     if (!isLoaded) return;
     if (!isSignedIn) {
       saveDraft(DRAFT_KEY, {
-        prompt, name, text, maxHops, endsAt, maxChildren, hideUntilEnd,
+        prompt, name, anonymous, text, maxHops, endsAt, maxChildren, hideUntilEnd,
         hadPhoto: !!photo,
         place,
       });
@@ -138,6 +141,7 @@ function Home() {
       body: JSON.stringify({
         prompt,
         name,
+        anonymous,
         text,
         maxHops,
         endsAt: new Date(endsAt).toISOString(),
@@ -199,7 +203,23 @@ function Home() {
 
         <Stop>
           <label className={s.label} htmlFor="name">Your name</label>
-          <input id="name" className={s.input} value={name} onChange={(e) => setName(e.target.value)} />
+          <input
+            id="name"
+            className={`${s.input} disabled:bg-paper disabled:text-ink/40`}
+            value={anonymous ? "" : name}
+            placeholder={anonymous ? "Posting anonymously" : ""}
+            disabled={anonymous}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <label className="mt-2 flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-route"
+              checked={anonymous}
+              onChange={(e) => setAnonymous(e.target.checked)}
+            />
+            Post anonymously
+          </label>
 
           <label className={`mt-4 ${s.label}`} htmlFor="text">The first piece</label>
           <textarea

@@ -22,9 +22,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(401).json({ error: "signin" });
   }
 
-  const { token, name, text, photoUrl, city, country } = req.body ?? {};
-  if (!token || !name) {
-    return res.status(400).json({ error: "name is required" });
+  const { token, name, text, photoUrl, city, country, anonymous } = req.body ?? {};
+  const isAnonymous = anonymous === true;
+  const displayName = isAnonymous ? "Anonymous" : clean(name);
+  if (!token || !displayName) {
+    return res.status(400).json({ error: "Add your name, or post anonymously" });
   }
   if (!text && !photoUrl) {
     return res.status(400).json({ error: "add some text or a photo" });

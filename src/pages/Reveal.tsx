@@ -3,8 +3,8 @@ import { useParams } from "react-router";
 import Page from "../components/Page";
 import Stop from "../components/Stop";
 import StartYourOwn from "../components/StartYourOwn";
-import * as s from "../lib/styles";
 import Support from "../components/Support";
+import * as s from "../lib/styles";
 
 type Item = {
   id: string;
@@ -13,21 +13,22 @@ type Item = {
   name: string;
   text: string | null;
   skipped: boolean;
+  hidden: boolean;
   from: string | null;
   photoUrl: string | null;
   city: string | null;
-  region: string | null;
   country: string | null;
   createdAt: string;
 };
 
 type View = "route" | "board" | "stats";
 
-function placeLabel(city: string | null, region: string | null, country: string | null) {
-  const countryName = country
-    ? new Intl.DisplayNames(["en"], { type: "region" }).of(country) ?? country
-    : null;
-  return [city, region, countryName].filter(Boolean).join(", ");
+function countryName(code: string) {
+  return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
+}
+
+function placeLabel(city: string | null, country: string | null) {
+  return [city, country ? countryName(country) : null].filter(Boolean).join(", ");
 }
 
 // A photo you can tap to see full size
@@ -42,7 +43,7 @@ function Photo({ url, onZoom, className }: { url: string; onZoom: (url: string) 
 // ---------- Route view ----------
 
 function StopCard({ item, onSelect }: { item: Item; onSelect: (id: string) => void }) {
-  const place = placeLabel(item.city, item.region, item.country);
+  const place = placeLabel(item.city, item.country);
   return (
     <button type="button" onClick={() => onSelect(item.id)} className="block w-full text-left">
       <h3 className="text-lg font-extrabold leading-tight">
@@ -53,6 +54,7 @@ function StopCard({ item, onSelect }: { item: Item; onSelect: (id: string) => vo
         {item.from ? `Passed on by ${item.from}` : "Started the journey"}
       </p>
       {place && <p className={s.note}>{place}</p>}
+      {item.hidden && <p className={`italic ${s.note}`}>Hidden after reports</p>}
     </button>
   );
 }
@@ -154,13 +156,21 @@ function Branch({
 
 // ---------- Board view ----------
 
-function Board({ items, onZoom }: { items: Item[]; onZoom: (url: string) => void }) {
-  const answers = items.filter((i) => !i.skipped);
+function Board({
+  items,
+  onZoom,
+  onReport,
+}: {
+  items: Item[];
+  onZoom: (url: string) => void;
+  onReport: (item: Item) => void;
+}) {
+  const answers = items.filter((i) => !i.skipped && !i.hidden);
 
   return (
     <div className="grid grid-cols-2 gap-3">
       {answers.map((item) => {
-        const place = placeLabel(item.city, item.region, item.country);
+        const place = placeLabel(item.city, item.country);
         return (
           <figure
             key={item.id}
@@ -188,6 +198,15 @@ function Board({ items, onZoom }: { items: Item[]; onZoom: (url: string) => void
               )}
               <p className="mt-auto pt-1 text-xs font-semibold text-ink/70">{item.name}</p>
               {place && <p className="truncate text-xs text-ink/50">{place}</p>}
+              {!item.isMine && (
+                <button
+                  type="button"
+                  onClick={() => onReport(item)}
+                  className="mt-2 self-start text-xs text-ink/40 underline underline-offset-2 hover:text-red-700"
+                >
+                  Report
+                </button>
+              )}
             </figcaption>
           </figure>
         );
@@ -231,10 +250,6 @@ function formatDuration(ms: number) {
   if (hours < 48) return `${hours} ${hours === 1 ? "hour" : "hours"}`;
   const days = Math.round(hours / 24);
   return `${days} days`;
-}
-
-function countryName(code: string) {
-  return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
 }
 
 function Stats({
@@ -336,6 +351,92 @@ function Stats({
   );
 }
 
+// ---------- Report dialog ----------
+
+const REASONS = [
+  { id: "inappropriate", label: "Inappropriate or offensive" },
+  { id: "harassment", label: "Harassment or bullying" },
+  { id: "spam", label: "Spam" },
+  { id: "copyright", label: "Uses someone else's work" },
+  { id: "illegal", label: "Illegal or dangerous" },
+];
+
+function ReportDialog({ item, onClose }: { item: Item; onClose: () => void }) {
+  const [reason, setReason] = useState("");
+  const [status, setStatus] = useState<"idle" | "sending" | "done">("idle");
+  const [error, setError] = useState("");
+
+  async function send() {
+    if (!reason) {
+      setError("Choose a reason");
+      return;
+    }
+    setStatus("sending");
+    const res = await fetch("/api/report", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contributionId: item.id, reason }),
+    });
+    const data = await res.json().catch(() => ({ error: "Something went wrong. Please try again." }));
+    if (!res.ok) {
+      setStatus("idle");
+      setError(data.error === "signin" ? "Sign in to report a contribution" : data.error);
+      return;
+    }
+    setStatus("done");
+  }
+
+  return (
+    <div role="dialog" aria-label="Report" className="fixed inset-0 z-50 flex items-end justify-center bg-ink/60 p-4 sm:items-center">
+      <div className="w-full max-w-md rounded-2xl bg-white p-6">
+        {status === "done" ? (
+          <>
+            <h2 className="text-xl font-extrabold">Thanks for reporting</h2>
+            <p className={`mt-2 ${s.note}`}>
+              Contributions reported by several people are hidden automatically, and every report is reviewed.
+            </p>
+            <button className={`mt-5 ${s.primaryButton}`} onClick={onClose}>Done</button>
+          </>
+        ) : (
+          <>
+            <h2 className="text-xl font-extrabold">Report {item.name}'s contribution</h2>
+            <p className={`mt-1 ${s.note}`}>What's wrong with it?</p>
+            <div className="mt-4 space-y-2">
+              {REASONS.map((r) => (
+                <label key={r.id} className="flex items-center gap-3 rounded-xl border border-mist px-4 py-3">
+                  <input
+                    type="radio"
+                    name="reason"
+                    className="h-4 w-4 accent-route"
+                    checked={reason === r.id}
+                    onChange={() => {
+                      setReason(r.id);
+                      setError("");
+                    }}
+                  />
+                  {r.label}
+                </label>
+              ))}
+            </div>
+            {reason === "illegal" && (
+              <p className={`mt-3 ${s.note}`}>
+                If someone is in danger, contact local emergency services as well.
+              </p>
+            )}
+            {error && <p className={s.errorBox}>{error}</p>}
+            <div className="mt-5 flex gap-3">
+              <button className={s.secondaryButton} onClick={onClose}>Cancel</button>
+              <button className={s.primaryButton} onClick={send} disabled={status === "sending"}>
+                {status === "sending" ? "Sending…" : "Send report"}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ---------- The page ----------
 
 function Reveal() {
@@ -349,6 +450,7 @@ function Reveal() {
   const [view, setView] = useState<View>("route");
   const [zoomed, setZoomed] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [reporting, setReporting] = useState<Item | null>(null);
 
   useEffect(() => {
     fetch(`/api/reveal?token=${token}`)
@@ -364,7 +466,8 @@ function Reveal() {
           setItems(data.contributions);
           setEnded(data.ended);
         }
-      });
+      })
+      .catch(() => setError("Couldn't load this journey. Please try again."));
   }, [token]);
 
   if (error) {
@@ -492,14 +595,14 @@ function Reveal() {
           <Route item={start} kidsOf={kidsOf} highlight={highlight} onSelect={onSelect} />
         </>
       )}
-      {view === "board" && <Board items={items} onZoom={setZoomed} />}
+      {view === "board" && <Board items={items} onZoom={setZoomed} onReport={setReporting} />}
       {view === "stats" && start && <Stats items={items} kidsOf={kidsOf} start={start} />}
 
       <StartYourOwn big message="Pick a prompt, add the first piece and see how far your link travels." />
-
       <Support />
 
       {zoomed && <Lightbox url={zoomed} onClose={() => setZoomed(null)} />}
+      {reporting && <ReportDialog item={reporting} onClose={() => setReporting(null)} />}
     </Page>
   );
 }

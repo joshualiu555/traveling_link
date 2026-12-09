@@ -22,7 +22,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(401).json({ error: "signin" });
   }
 
-  const { token, name, text, photoUrl, city, region, country, anonymous } = req.body ?? {};
+  const { token, name, text, photoUrl, city, country, anonymous } = req.body ?? {};
 
   const isAnonymous = anonymous === true;
   const displayName = isAnonymous ? "Anonymous" : clean(name);
@@ -83,7 +83,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           text: text || null,
           photoUrl: photoUrl || null,
           city: clean(city),
-          region: clean(region),
           country: countryCode(country),
         },
       });

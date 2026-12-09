@@ -40,5 +40,18 @@ model Contribution {
   city      String?
   country   String?
   anonymous Boolean  @default(false)
+  hidden    Boolean        @default(false)
+  reports   Report[]
   @@unique([journeyId, userId])
+}
+
+model Report {
+  id             String       @id @default(cuid())
+  contributionId String
+  contribution   Contribution @relation(fields: [contributionId], references: [id], onDelete: Cascade)
+  reporterId     String
+  reason         String
+  createdAt      DateTime     @default(now())
+
+  @@unique([contributionId, reporterId])
 }

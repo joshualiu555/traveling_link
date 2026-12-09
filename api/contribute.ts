@@ -22,23 +22,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(401).json({ error: "signin" });
   }
 
-  const { token, name, text, photoUrl, city, country, anonymous } = req.body ?? {};
+  const { token, name, text, photoUrl, city, region, country, anonymous } = req.body ?? {};
+
   const isAnonymous = anonymous === true;
   const displayName = isAnonymous ? "Anonymous" : clean(name);
   if (!token || !displayName) {
     return res.status(400).json({ error: "Add your name, or post anonymously" });
   }
   if (!text && !photoUrl) {
-    return res.status(400).json({ error: "add some text or a photo" });
+    return res.status(400).json({ error: "Add some text or a photo" });
   }
   if (photoUrl && !String(photoUrl).includes(".blob.vercel-storage.com/")) {
-    return res.status(400).json({ error: "invalid photo" });
+    return res.status(400).json({ error: "That photo couldn't be used. Try uploading it again." });
   }
 
-  const parent = await prisma.contribution.findUnique({
-    where: { token },
-    include: { journey: true },
-  });
+  const parent = await prisma.contribution.findUnique({ where: { token } });
   if (!parent) {
     return res.status(404).json({ error: "Journey not found" });
   }
@@ -51,39 +49,54 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(409).json({ error: "already", token: existing.token });
   }
 
-  const count = await prisma.contribution.count({
-    where: { journeyId: parent.journeyId, skipped: false },
-  });
-  if (isEnded(parent.journey, count)) {
-    return res.status(400).json({ error: "This journey has ended" });
-  }
-
-  const used = await prisma.contribution.count({
-    where: { parentId: parent.id },
-  });
-  if (parent.journey.maxChildren !== null && used >= parent.journey.maxChildren) {
-    return res.status(400).json({
-      error: "This link has already been passed on to the maximum number of people",
-    });
-  }
-
   try {
-    const child = await prisma.contribution.create({
-      data: {
-        token: makeToken(),
-        journeyId: parent.journeyId,
-        parentId: parent.id,
-        userId,
-        name,
-        text: text || null,
-        photoUrl: photoUrl || null,
-        city: clean(city),
-        country: countryCode(country),
-      },
+    const result = await prisma.$transaction(async (tx) => {
+      // Lock this journey: other submissions to it wait here until we're done
+      await tx.$queryRaw`SELECT id FROM "Journey" WHERE id = ${parent.journeyId} FOR UPDATE`;
+
+      // Read everything fresh, now that nobody else can change it mid-check
+      const journey = await tx.journey.findUniqueOrThrow({ where: { id: parent.journeyId } });
+
+      const count = await tx.contribution.count({
+        where: { journeyId: journey.id, skipped: false },
+      });
+      if (isEnded(journey, count)) {
+        return { status: 400, error: "This journey has ended" } as const;
+      }
+
+      const used = await tx.contribution.count({ where: { parentId: parent.id } });
+      if (journey.maxChildren !== null && used >= journey.maxChildren) {
+        return {
+          status: 400,
+          error: "This link has already been passed on to the maximum number of people",
+        } as const;
+      }
+
+      const child = await tx.contribution.create({
+        data: {
+          token: makeToken(),
+          journeyId: journey.id,
+          parentId: parent.id,
+          userId,
+          name: displayName,
+          anonymous: isAnonymous,
+          text: text || null,
+          photoUrl: photoUrl || null,
+          city: clean(city),
+          region: clean(region),
+          country: countryCode(country),
+        },
+      });
+
+      return { status: 201, token: child.token } as const;
     });
-    return res.status(201).json({ token: child.token });
+
+    if ("error" in result) {
+      return res.status(result.status).json({ error: result.error });
+    }
+    return res.status(201).json({ token: result.token });
   } catch (err: any) {
-    // Two submits at the same instant: the database blocked the second one
+    // Two submits from the same person at the same instant: the database blocked the second
     if (err?.code === "P2002") {
       const mine = await prisma.contribution.findUnique({
         where: { journeyId_userId: { journeyId: parent.journeyId, userId } },

@@ -42,6 +42,7 @@ model Contribution {
   anonymous Boolean  @default(false)
   hidden    Boolean        @default(false)
   reports   Report[]
+  removed   Boolean        @default(false)
   @@unique([journeyId, userId])
 }
 

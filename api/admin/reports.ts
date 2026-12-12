@@ -6,11 +6,7 @@ import { isAdmin } from "../_lib/admin.js";
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const userId = await getUserId(req);
   if (!isAdmin(userId)) {
-    return res.status(403).json({
-      error: "Not allowed",
-      you: JSON.stringify(userId),
-      admins: JSON.stringify(process.env.ADMIN_USER_ID ?? "(not set)"),
-    });
+    return res.status(403).json({ error: "Not allowed" });
   }
 
   const items = await prisma.contribution.findMany({

@@ -4,29 +4,9 @@ import { createClerkClient } from "@clerk/backend";
 import { prisma } from "../_lib/db.js";
 import { getUserId } from "../_lib/auth.js";
 import { isAdmin } from "../_lib/admin.js";
+import { removeContribution } from "../_lib/moderation.js";
 
 const clerk = createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY });
-
-async function removeContribution(id: string, photoUrl: string | null) {
-  // Delete the photo file itself, not just the link to it
-  if (photoUrl) {
-    try {
-      await del(photoUrl);
-    } catch {
-      // already gone; carry on
-    }
-  }
-  await prisma.contribution.update({
-    where: { id },
-    data: {
-      removed: true,
-      hidden: true,
-      text: null,
-      photoUrl: null,
-      name: "Someone",
-    },
-  });
-}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "POST") {

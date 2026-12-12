@@ -14,6 +14,7 @@ type Item = {
   text: string | null;
   skipped: boolean;
   hidden: boolean;
+  removed: boolean;
   from: string | null;
   photoUrl: string | null;
   city: string | null;
@@ -54,7 +55,11 @@ function StopCard({ item, onSelect }: { item: Item; onSelect: (id: string) => vo
         {item.from ? `Passed on by ${item.from}` : "Started the journey"}
       </p>
       {place && <p className={s.note}>{place}</p>}
-      {item.hidden && <p className={`italic ${s.note}`}>Hidden after reports</p>}
+      {item.removed ? (
+        <p className={`italic ${s.note}`}>Removed</p>
+      ) : (
+        item.hidden && <p className={`italic ${s.note}`}>Hidden after reports</p>
+      )}
     </button>
   );
 }
@@ -160,10 +165,14 @@ function Board({
   items,
   onZoom,
   onReport,
+  iAmCreator,
+  onRemove,
 }: {
   items: Item[];
   onZoom: (url: string) => void;
   onReport: (item: Item) => void;
+  iAmCreator: boolean;
+  onRemove: (item: Item) => void;
 }) {
   const answers = items.filter((i) => !i.skipped && !i.hidden);
 
@@ -198,15 +207,36 @@ function Board({
               )}
               <p className="mt-auto pt-1 text-xs font-semibold text-ink/70">{item.name}</p>
               {place && <p className="truncate text-xs text-ink/50">{place}</p>}
-              {!item.isMine && (
+              <div className="mt-2 flex gap-3">
+              {item.isMine ? (
                 <button
                   type="button"
-                  onClick={() => onReport(item)}
-                  className="mt-2 self-start text-xs text-ink/40 underline underline-offset-2 hover:text-red-700"
+                  onClick={() => onRemove(item)}
+                  className="text-xs text-ink/40 underline underline-offset-2 hover:text-red-700"
                 >
-                  Report
+                  Remove mine
                 </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onReport(item)}
+                    className="text-xs text-ink/40 underline underline-offset-2 hover:text-red-700"
+                  >
+                    Report
+                  </button>
+                  {iAmCreator && (
+                    <button
+                      type="button"
+                      onClick={() => onRemove(item)}
+                      className="text-xs text-ink/40 underline underline-offset-2 hover:text-red-700"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </>
               )}
+            </div>
             </figcaption>
           </figure>
         );
@@ -446,13 +476,14 @@ function Reveal() {
   const [error, setError] = useState("");
   const [lockedUntil, setLockedUntil] = useState("");
   const [ended, setEnded] = useState(true);
+  const [iAmCreator, setIAmCreator] = useState(false);
 
   const [view, setView] = useState<View>("route");
   const [zoomed, setZoomed] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [reporting, setReporting] = useState<Item | null>(null);
 
-  useEffect(() => {
+  function load() {
     fetch(`/api/reveal?token=${token}`)
       .then((res) => res.json())
       .then((data) => {
@@ -465,10 +496,33 @@ function Reveal() {
           setPrompt(data.prompt);
           setItems(data.contributions);
           setEnded(data.ended);
+          setIAmCreator(data.iAmCreator);
         }
       })
       .catch(() => setError("Couldn't load this journey. Please try again."));
+  }
+
+  useEffect(() => {
+    load();
   }, [token]);
+
+  async function removeItem(item: Item) {
+    const message = item.isMine
+      ? "Remove your contribution? Your text and photo will be deleted for good. You'll still be part of the journey."
+      : `Remove ${item.name}'s contribution? Their text and photo will be deleted for good.`;
+    if (!window.confirm(message)) return;
+    const res = await fetch("/api/remove-contribution", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contributionId: item.id }),
+    });
+    const data = await res.json().catch(() => ({ error: "Something went wrong. Please try again." }));
+    if (!res.ok) {
+      alert(data.error === "signin" ? "Sign in to remove contributions" : data.error);
+      return;
+    }
+    load();
+  }
 
   if (error) {
     return (
@@ -595,7 +649,15 @@ function Reveal() {
           <Route item={start} kidsOf={kidsOf} highlight={highlight} onSelect={onSelect} />
         </>
       )}
-      {view === "board" && <Board items={items} onZoom={setZoomed} onReport={setReporting} />}
+      {view === "board" && (
+        <Board
+          items={items}
+          onZoom={setZoomed}
+          onReport={setReporting}
+          iAmCreator={iAmCreator}
+          onRemove={removeItem}
+        />
+      )}
       {view === "stats" && start && <Stats items={items} kidsOf={kidsOf} start={start} />}
 
       <StartYourOwn big message="Pick a prompt, add the first piece and see how far your link travels." />

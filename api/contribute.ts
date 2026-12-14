@@ -3,6 +3,8 @@ import { prisma } from "./_lib/db.js";
 import { makeToken } from "./_lib/tokens.js";
 import { isEnded } from "./_lib/journey.js";
 import { getUserId } from "./_lib/auth.js";
+import { del } from "@vercel/blob";
+import { checkContent } from "./_lib/automod.js";
 
 function clean(value: unknown) {
   return typeof value === "string" && value.trim() ? value.trim().slice(0, 80) : null;
@@ -47,6 +49,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   });
   if (existing) {
     return res.status(409).json({ error: "already", token: existing.token });
+  }
+
+  // Automatic check before anything is saved
+  const verdict = await checkContent({
+    text: [displayName, text].filter(Boolean).join("\n"),
+    imageUrl: photoUrl || null,
+  });
+  if (verdict.flagged) {
+    if (photoUrl) {
+      try {
+        await del(photoUrl);
+      } catch {
+        // already gone
+      }
+    }
+    console.log("Blocked contribution:", verdict.categories.join(", "));
+    return res.status(400).json({
+      error: "This can't be posted because it may break our community guidelines. Please change it and try again.",
+    });
   }
 
   try {

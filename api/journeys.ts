@@ -2,6 +2,8 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { prisma } from "./_lib/db.js";
 import { makeToken } from "./_lib/tokens.js";
 import { getUserId } from "./_lib/auth.js";
+import { del } from "@vercel/blob";
+import { checkContent } from "./_lib/automod.js";
 
 function clean(value: unknown) {
   return typeof value === "string" && value.trim() ? value.trim().slice(0, 80) : null;
@@ -48,6 +50,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(400).json({ error: "each person can pass it to 1–5 people, or unlimited" });
   }
 
+  const verdict = await checkContent({
+    text: [prompt, displayName, text].filter(Boolean).join("\n"),
+    imageUrl: photoUrl || null,
+  });
+  if (verdict.flagged) {
+    if (photoUrl) {
+      try {
+        await del(photoUrl);
+      } catch {
+        // already gone
+      }
+    }
+    console.log("Blocked journey:", verdict.categories.join(", "));
+    return res.status(400).json({
+      error: "This can't be posted because it may break our community guidelines. Please change it and try again.",
+    });
+  }
+
   const journey = await prisma.journey.create({
     data: {
       prompt,
@@ -56,7 +76,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       maxChildren: branches,
       contributions: {
         create: {
-          name,
+          name: displayName,
+          anonymous: isAnonymous,
           text: text || null,
           photoUrl: photoUrl || null,
           token: makeToken(),

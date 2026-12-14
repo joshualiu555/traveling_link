@@ -35,7 +35,7 @@ function Admin() {
   // ---------- Loading ----------
 
   async function load() {
-    const res = await api<{ items: ReviewItem[] }>("/api/admin/reports");
+    const res = await api<{ items: ReviewItem[] }>("/api/admin?op=reports");
     if (!res.ok) {
       setError(res.error);
       return;
@@ -44,7 +44,7 @@ function Admin() {
   }
 
   async function loadFeedback() {
-    const res = await api<{ items: FeedbackItem[] }>("/api/admin/feedback");
+    const res = await api<{ items: FeedbackItem[] }>("/api/admin?op=feedback");
     if (!res.ok) return;
     setFeedback(res.data.items ?? []);
   }
@@ -64,7 +64,7 @@ function Admin() {
     };
     if (!window.confirm(warnings[action])) return;
 
-    const res = await api("/api/admin/action", { contributionId: item.id, action });
+    const res = await api("/api/admin?op=action", { contributionId: item.id, action });
     if (!res.ok) {
       alert(res.error);
       // A partly finished ban still removed their posts, so refresh either way
@@ -75,7 +75,7 @@ function Admin() {
   }
 
   async function resolveFeedback(id: string) {
-    const res = await api("/api/admin/feedback", { id });
+    const res = await api("/api/admin?op=resolve", { id });
     if (!res.ok) {
       alert("Couldn't mark that as done. Please try again.");
       return;

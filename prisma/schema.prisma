@@ -56,3 +56,13 @@ model Report {
 
   @@unique([contributionId, reporterId])
 }
+
+model Feedback {
+  id        String   @id @default(cuid())
+  userId    String?
+  message   String
+  page      String?
+  device    String?
+  resolved  Boolean  @default(false)
+  createdAt DateTime @default(now())
+}

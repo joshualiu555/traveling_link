@@ -5,6 +5,7 @@ import Journey from "./pages/Journey";
 import Reveal from "./pages/Reveal";
 import MyJourneys from "./pages/MyJourneys";
 import Admin from "./pages/Admin";
+import Footer from "./components/Footer";
 
 function App() {
   const { isSignedIn, isLoaded } = useAuth();
@@ -48,6 +49,7 @@ function App() {
         <Route path="/me" element={<MyJourneys />} />
         <Route path="/admin" element={<Admin />} />
       </Routes>
+      <Footer />
     </>
   );
 }

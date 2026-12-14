@@ -14,7 +14,7 @@ function Support() {
         rel="noopener noreferrer"
         className={`mt-4 inline-block !w-auto ${s.secondaryButton}`}
       >
-        Buy me a coffee
+        Buy me a coffee!
       </a>
     </section>
   );

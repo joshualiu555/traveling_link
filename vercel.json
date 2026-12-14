@@ -3,7 +3,9 @@
     { "source": "/j/:id", "destination": "/index.html" },
     { "source": "/r/:id", "destination": "/index.html" },
     { "source": "/me", "destination": "/index.html" },
-    { "source": "/admin", "destination": "/index.html" }
+    { "source": "/admin", "destination": "/index.html" },
+    { "source": "/terms", "destination": "/index.html" },
+    { "source": "/privacy", "destination": "/index.html" }
   ],
   "crons": [
     { "path": "/api/cron", "schedule": "0 15 * * *" }

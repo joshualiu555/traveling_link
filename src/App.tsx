@@ -5,6 +5,8 @@ import Journey from "./pages/Journey";
 import Reveal from "./pages/Reveal";
 import MyJourneys from "./pages/MyJourneys";
 import Admin from "./pages/Admin";
+import Terms from "./pages/Terms";
+import Privacy from "./pages/Privacy";
 import Footer from "./components/Footer";
 
 function App() {
@@ -48,6 +50,8 @@ function App() {
         <Route path="/r/:token" element={<Reveal />} />
         <Route path="/me" element={<MyJourneys />} />
         <Route path="/admin" element={<Admin />} />
+        <Route path="/terms" element={<Terms />} />
+        <Route path="/privacy" element={<Privacy />} />
       </Routes>
       <Footer />
     </>

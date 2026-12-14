@@ -6,6 +6,7 @@ import StartYourOwn from "../components/StartYourOwn";
 import LocationField, { type Place } from "../components/LocationField";
 import Page from "../components/Page";
 import Stop from "../components/Stop";
+import LegalNotice from "../components/LegalNotice";
 import { saveDraft, takeDraft, useSubmitAfterSignIn } from "../lib/draft";
 import { useApi } from "../lib/api";
 import { uploadPhoto } from "../lib/photo";
@@ -375,6 +376,7 @@ function Journey() {
           <button type="submit" disabled={submitting} className={s.primaryButton}>
             {uploading ? "Uploading..." : submitting ? "Adding..." : "Add to journey"}
           </button>
+          <LegalNotice />
           {error && <p className={s.errorBox}>{error}</p>}
 
           <button

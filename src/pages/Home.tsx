@@ -3,6 +3,7 @@ import { useAuth, useClerk } from "@clerk/react";
 import PassItOn from "../components/PassItOn";
 import Page from "../components/Page";
 import Stop from "../components/Stop";
+import LegalNotice from "../components/LegalNotice";
 import LocationField, { type Place } from "../components/LocationField";
 import { saveDraft, takeDraft, useSubmitAfterSignIn } from "../lib/draft";
 import { useApi } from "../lib/api";
@@ -303,6 +304,7 @@ function Home() {
           <button type="submit" disabled={submitting} className={s.primaryButton}>
             {uploading ? "Uploading..." : submitting ? "Starting..." : "Start journey"}
           </button>
+          <LegalNotice />
           {error && <p className={s.errorBox}>{error}</p>}
         </Stop>
       </form>

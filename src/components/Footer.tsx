@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { useApi } from "../lib/api";
 import * as s from "../lib/styles";
 
@@ -71,9 +72,13 @@ function Footer() {
 
   return (
     <footer className="mx-auto max-w-md px-5 pb-10 pt-4 text-sm text-ink/50">
-      <button type="button" onClick={() => setOpen(true)} className="underline underline-offset-4 hover:text-ink">
-        Send feedback
-      </button>
+      <div className="flex flex-wrap gap-x-5 gap-y-2">
+        <button type="button" onClick={() => setOpen(true)} className="underline underline-offset-4 hover:text-ink">
+          Send feedback
+        </button>
+        <Link to="/terms" className="underline underline-offset-4 hover:text-ink">Terms</Link>
+        <Link to="/privacy" className="underline underline-offset-4 hover:text-ink">Privacy</Link>
+      </div>
       {open && <FeedbackDialog onClose={() => setOpen(false)} />}
     </footer>
   );

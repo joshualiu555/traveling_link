@@ -4,5 +4,8 @@
     { "source": "/r/:id", "destination": "/index.html" },
     { "source": "/me", "destination": "/index.html" },
     { "source": "/admin", "destination": "/index.html" }
+  ],
+  "crons": [
+    { "path": "/api/cron", "schedule": "0 15 * * *" }
   ]
 }

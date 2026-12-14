@@ -21,6 +21,7 @@ model Journey {
   contributions Contribution[]
   maxChildren   Int?           @default(1)
   hideUntilEnd  Boolean        @default(true)
+  resultsSentAt DateTime?
 }
 
 model Contribution {
@@ -42,6 +43,7 @@ model Contribution {
   hidden    Boolean        @default(false)
   reports   Report[]
   removed   Boolean        @default(false)
+  resultsEmailedAt DateTime?
   @@unique([journeyId, userId])
 }
 

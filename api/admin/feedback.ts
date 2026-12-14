@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { prisma } from "../_lib/db.js";
 import { getUserId } from "../_lib/auth.js";
 import { isAdmin } from "../_lib/admin.js";
+import { idString } from "../_lib/validate.js";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const userId = await getUserId(req);
@@ -11,8 +12,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   // Mark a message as done
   if (req.method === "POST") {
-    const { id } = req.body ?? {};
-    await prisma.feedback.update({ where: { id }, data: { resolved: true } });
+    const id = idString(req.body?.id);
+    if (!id) {
+      return res.status(400).json({ error: "id is required" });
+    }
+    await prisma.feedback.updateMany({ where: { id }, data: { resolved: true } });
     return res.json({ ok: true });
   }
 

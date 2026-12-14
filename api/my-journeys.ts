@@ -15,23 +15,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     orderBy: { createdAt: "desc" },
   });
 
-  const journeys = await Promise.all(
-    mine.map(async (c) => {
-      const count = await prisma.contribution.count({
-        where: { journeyId: c.journeyId, skipped: false },
-      });
-      return {
-        id: c.journeyId,
-        prompt: c.journey.prompt,
-        myToken: c.token,
-        isCreator: c.parentId === null,
-        count,
-        endsAt: c.journey.endsAt,
-        ended: isEnded(c.journey, count),
-        hideUntilEnd: c.journey.hideUntilEnd,
-      };
-    })
-  );
+  // One query for every journey's contribution count
+  const counts = await prisma.contribution.groupBy({
+    by: ["journeyId"],
+    where: { journeyId: { in: mine.map((c) => c.journeyId) } },
+    _count: { _all: true },
+  });
+  const countOf = new Map(counts.map((c) => [c.journeyId, c._count._all]));
+
+  const journeys = mine.map((c) => {
+    const count = countOf.get(c.journeyId) ?? 0;
+    return {
+      id: c.journeyId,
+      prompt: c.journey.prompt,
+      myToken: c.token,
+      isCreator: c.parentId === null,
+      count,
+      endsAt: c.journey.endsAt,
+      ended: isEnded(c.journey, count),
+      hideUntilEnd: c.journey.hideUntilEnd,
+    };
+  });
 
   return res.json({ journeys });
 }

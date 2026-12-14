@@ -33,7 +33,6 @@ model Contribution {
   children  Contribution[] @relation("PassedOn")
   name      String
   text      String?
-  skipped   Boolean        @default(false)
   createdAt DateTime       @default(now())
   photoUrl  String?
   userId    String?
@@ -65,4 +64,16 @@ model Feedback {
   device    String?
   resolved  Boolean  @default(false)
   createdAt DateTime @default(now())
+}
+
+// Every photo upload, recorded when its upload token is issued, so the server
+// knows who owns each file. Unused ones are cleaned up after a day.
+model Upload {
+  pathname  String   @id
+  userId    String
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([used, createdAt])
 }

@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { useApi } from "../lib/api";
 import * as s from "../lib/styles";
 
 function FeedbackDialog({ onClose }: { onClose: () => void }) {
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "done">("idle");
   const [error, setError] = useState("");
+  const { api } = useApi();
 
   async function send() {
     setError("");
@@ -13,15 +15,10 @@ function FeedbackDialog({ onClose }: { onClose: () => void }) {
       return;
     }
     setStatus("sending");
-    const res = await fetch("/api/feedback", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, page: window.location.pathname }),
-    });
-    const data = await res.json().catch(() => ({ error: "Something went wrong. Please try again." }));
+    const res = await api("/api/feedback", { message, page: window.location.pathname });
     if (!res.ok) {
       setStatus("idle");
-      setError(data.error);
+      setError(res.error);
       return;
     }
     setStatus("done");
@@ -49,6 +46,7 @@ function FeedbackDialog({ onClose }: { onClose: () => void }) {
               rows={5}
               className={s.input}
               placeholder="I tapped Add to journey and nothing happened"
+              maxLength={2000}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
             />

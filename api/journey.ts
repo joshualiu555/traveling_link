@@ -2,9 +2,13 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { prisma } from "./_lib/db.js";
 import { isEnded } from "./_lib/journey.js";
 import { getUserId } from "./_lib/auth.js";
+import { idString } from "./_lib/validate.js";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  const token = req.query.token as string;
+  const token = idString(req.query.token);
+  if (!token) {
+    return res.status(404).json({ error: "Journey not found" });
+  }
 
   const contribution = await prisma.contribution.findUnique({
     where: { token },
@@ -15,9 +19,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const journey = contribution.journey;
-  const count = await prisma.contribution.count({
-    where: { journeyId: journey.id, skipped: false },
-  });
+  const count = await prisma.contribution.count({ where: { journeyId: journey.id } });
   const used = await prisma.contribution.count({
     where: { parentId: contribution.id },
   });

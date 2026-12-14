@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Page from "../components/Page";
+import { useApi } from "../lib/api";
 import * as s from "../lib/styles";
 
 type ReviewItem = {
@@ -19,7 +20,6 @@ type ReviewItem = {
 type FeedbackItem = {
   id: string;
   userId: string | null;
-  email: string | null;
   message: string;
   page: string | null;
   device: string | null;
@@ -30,24 +30,23 @@ function Admin() {
   const [items, setItems] = useState<ReviewItem[] | null>(null);
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
   const [error, setError] = useState("");
+  const { api } = useApi();
 
   // ---------- Loading ----------
 
   async function load() {
-    const res = await fetch("/api/admin/reports");
-    const data = await res.json().catch(() => ({ error: "Couldn't load reports" }));
+    const res = await api<{ items: ReviewItem[] }>("/api/admin/reports");
     if (!res.ok) {
-      setError(data.error);
+      setError(res.error);
       return;
     }
-    setItems(data.items);
+    setItems(res.data.items);
   }
 
   async function loadFeedback() {
-    const res = await fetch("/api/admin/feedback");
+    const res = await api<{ items: FeedbackItem[] }>("/api/admin/feedback");
     if (!res.ok) return;
-    const data = await res.json().catch(() => ({ items: [] }));
-    setFeedback(data.items ?? []);
+    setFeedback(res.data.items ?? []);
   }
 
   useEffect(() => {
@@ -65,25 +64,18 @@ function Admin() {
     };
     if (!window.confirm(warnings[action])) return;
 
-    const res = await fetch("/api/admin/action", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contributionId: item.id, action }),
-    });
+    const res = await api("/api/admin/action", { contributionId: item.id, action });
     if (!res.ok) {
-      const data = await res.json().catch(() => ({ error: "Something went wrong" }));
-      alert(data.error);
+      alert(res.error);
+      // A partly finished ban still removed their posts, so refresh either way
+      load();
       return;
     }
     load();
   }
 
   async function resolveFeedback(id: string) {
-    const res = await fetch("/api/admin/feedback", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
-    });
+    const res = await api("/api/admin/feedback", { id });
     if (!res.ok) {
       alert("Couldn't mark that as done. Please try again.");
       return;

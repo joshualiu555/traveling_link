@@ -20,14 +20,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // Signed in? Link it to their account. Not signed in? That's fine too.
   const userId = await getUserId(req);
 
-  // Light spam protection: at most 10 messages per account per hour
-  if (userId) {
-    const recent = await prisma.feedback.count({
-      where: { userId, createdAt: { gt: new Date(Date.now() - 60 * 60 * 1000) } },
-    });
-    if (recent >= 10) {
-      return res.status(429).json({ error: "Thanks! You've sent a lot recently. Please try again later." });
-    }
+  // Light spam protection: at most 10 messages per account per hour,
+  // and at most 30 per hour from everyone who isn't signed in, combined
+  const recent = await prisma.feedback.count({
+    where: { userId, createdAt: { gt: new Date(Date.now() - 60 * 60 * 1000) } },
+  });
+  if (recent >= (userId ? 10 : 30)) {
+    return res.status(429).json({ error: "Thanks! You've sent a lot recently. Please try again later." });
   }
 
   await prisma.feedback.create({

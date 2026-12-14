@@ -29,6 +29,8 @@ export async function removeContribution(id: string, photoUrl: string | null) {
       text: null,
       photoUrl: null,
       name: "Someone",
+      city: null,
+      country: null,
     },
   });
 }

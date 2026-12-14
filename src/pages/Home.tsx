@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { upload } from "@vercel/blob/client";
 import { useAuth, useClerk } from "@clerk/react";
 import PassItOn from "../components/PassItOn";
 import Page from "../components/Page";
 import Stop from "../components/Stop";
 import LocationField, { type Place } from "../components/LocationField";
-import { saveDraft, takeDraft } from "../lib/draft";
+import { saveDraft, takeDraft, useSubmitAfterSignIn } from "../lib/draft";
+import { useApi } from "../lib/api";
+import { uploadPhoto } from "../lib/photo";
 import * as s from "../lib/styles";
 
 const DRAFT_KEY = "draft:home";
@@ -44,12 +45,14 @@ function Home() {
   const [hideUntilEnd, setHideUntilEnd] = useState(true);
 
   const [photo, setPhoto] = useState<File | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [place, setPlace] = useState<Place>(EMPTY_PLACE);
 
   const { isSignedIn, isLoaded } = useAuth();
   const clerk = useClerk();
-  const [pendingSubmit, setPendingSubmit] = useState(false);
+  const { api, authHeaders } = useApi();
+  const { arm: armAutoSubmit, armRestored, cancel: cancelAutoSubmit } = useSubmitAfterSignIn(() => handleSubmit());
 
   // If the page reloaded during sign-in (e.g. Google), refill the form
   useEffect(() => {
@@ -69,18 +72,9 @@ function Home() {
     if (d.hadPhoto) {
       setError("You're signed in! Please pick your photo again, then tap Start journey.");
     } else {
-      setPendingSubmit(true);
+      armRestored(d.savedAt);
     }
-  }, []);
-
-  // After signing in, finish creating the journey automatically
-  useEffect(() => {
-    if (isSignedIn && pendingSubmit) {
-      setPendingSubmit(false);
-      sessionStorage.removeItem(DRAFT_KEY);
-      handleSubmit();
-    }
-  }, [isSignedIn, pendingSubmit]);
+  }, [armRestored]);
 
   function openSignInHere() {
     const here = window.location.pathname;
@@ -94,72 +88,76 @@ function Home() {
 
   async function handleSubmit(e?: React.FormEvent) {
     e?.preventDefault();
+    if (submitting) return;
     setError("");
 
-    if (!prompt || (!anonymous && !name)) {
+    if (!prompt.trim() || (!anonymous && !name.trim())) {
       setError("Add a prompt and your name, or post anonymously");
       return;
     }
-    if (!text && !photo) {
+    if (!text.trim() && !photo) {
       setError("Add some text or a photo");
       return;
     }
+    const end = new Date(endsAt);
+    if (isNaN(end.getTime())) {
+      setError("Pick an end date");
+      return;
+    }
 
-    if (!isLoaded) return;
+    if (!isLoaded) {
+      setError("Still loading. Please try again in a moment.");
+      return;
+    }
     if (!isSignedIn) {
       saveDraft(DRAFT_KEY, {
         prompt, name, anonymous, text, maxHops, endsAt, maxChildren, hideUntilEnd,
         hadPhoto: !!photo,
         place,
       });
-      setPendingSubmit(true);
+      armAutoSubmit();
       openSignInHere();
       return;
     }
 
-    let photoUrl: string | null = null;
-
-    if (photo) {
-      try {
+    sessionStorage.removeItem(DRAFT_KEY);
+    setSubmitting(true);
+    try {
+      let photoPath: string | null = null;
+      if (photo) {
         setUploading(true);
-        const blob = await upload(photo.name, photo, {
-          access: "public",
-          handleUploadUrl: "/api/upload",
-          clientPayload: "new",
-        });
-        photoUrl = blob.url;
-      } catch (err) {
-        setError((err as Error).message || "Photo upload failed");
-        setUploading(false);
-        return;
+        try {
+          photoPath = await uploadPhoto(photo, "new", await authHeaders());
+        } catch (err) {
+          setError((err as Error).message || "Photo upload failed");
+          return;
+        } finally {
+          setUploading(false);
+        }
       }
-    }
 
-    const res = await fetch("/api/journeys", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+      const res = await api<{ link: string }>("/api/journeys", {
         prompt,
         name,
         anonymous,
         text,
         maxHops,
-        endsAt: new Date(endsAt).toISOString(),
+        endsAt: end.toISOString(),
         maxChildren,
         hideUntilEnd,
-        photoUrl,
+        photoPath,
         city: place.city,
         country: place.country,
-      }),
-    });
-    const data = await res.json();
-    setUploading(false);
+      });
 
-    if (!res.ok) {
-      setError(data.error);
-      return;
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      setLink(window.location.origin + res.data.link);
+    } finally {
+      setSubmitting(false);
     }
-    setLink(window.location.origin + data.link);
   }
 
   if (link) {
@@ -189,13 +187,14 @@ function Home() {
         Start something, pass it to a friend, and see how far it travels.
       </p>
 
-      <form onSubmit={handleSubmit} className="mt-10">
+      <form onSubmit={handleSubmit} onChange={cancelAutoSubmit} className="mt-10">
         <Stop>
           <label className={s.label} htmlFor="prompt">Your prompt</label>
           <input
             id="prompt"
             className={s.input}
             placeholder="Share the best part of your day"
+            maxLength={200}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
           />
@@ -209,6 +208,7 @@ function Home() {
             value={anonymous ? "" : name}
             placeholder={anonymous ? "Posting anonymously" : ""}
             disabled={anonymous}
+            maxLength={80}
             onChange={(e) => setName(e.target.value)}
           />
           <label className="mt-2 flex items-center gap-2 text-sm">
@@ -227,6 +227,7 @@ function Home() {
             rows={4}
             className={s.input}
             placeholder="Write your answer to the prompt"
+            maxLength={1000}
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
@@ -299,8 +300,8 @@ function Home() {
               You'll sign in with your email when you start the journey. No spam, ever.
             </p>
           )}
-          <button type="submit" disabled={uploading} className={s.primaryButton}>
-            {uploading ? "Uploading..." : "Start journey"}
+          <button type="submit" disabled={submitting} className={s.primaryButton}>
+            {uploading ? "Uploading..." : submitting ? "Starting..." : "Start journey"}
           </button>
           {error && <p className={s.errorBox}>{error}</p>}
         </Stop>

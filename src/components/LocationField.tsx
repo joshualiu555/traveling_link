@@ -37,6 +37,7 @@ function LocationField({ place, onChange }: Props) {
           className={s.input}
           placeholder="City"
           aria-label="City"
+          maxLength={80}
           value={place.city}
           onChange={(e) => onChange({ ...place, city: e.target.value })}
         />

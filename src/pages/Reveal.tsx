@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
+import { useAuth } from "@clerk/react";
 import Page from "../components/Page";
 import Stop from "../components/Stop";
 import StartYourOwn from "../components/StartYourOwn";
 import Support from "../components/Support";
+import { useApi } from "../lib/api";
 import * as s from "../lib/styles";
 
 type Item = {
@@ -12,7 +14,6 @@ type Item = {
   isMine: boolean;
   name: string;
   text: string | null;
-  skipped: boolean;
   hidden: boolean;
   removed: boolean;
   from: string | null;
@@ -174,7 +175,7 @@ function Board({
   iAmCreator: boolean;
   onRemove: (item: Item) => void;
 }) {
-  const answers = items.filter((i) => !i.skipped && !i.hidden);
+  const answers = items.filter((i) => !i.hidden);
 
   return (
     <div className="grid grid-cols-2 gap-3">
@@ -291,7 +292,7 @@ function Stats({
   kidsOf: (id: string) => Item[];
   start: Item;
 }) {
-  const people = items.filter((i) => !i.skipped);
+  const people = items;
   const paths = items.filter((i) => kidsOf(i.id).length === 0).length;
 
   // Longest chain: count stops along the deepest path
@@ -392,6 +393,7 @@ const REASONS = [
 ];
 
 function ReportDialog({ item, onClose }: { item: Item; onClose: () => void }) {
+  const { api } = useApi();
   const [reason, setReason] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "done">("idle");
   const [error, setError] = useState("");
@@ -402,15 +404,10 @@ function ReportDialog({ item, onClose }: { item: Item; onClose: () => void }) {
       return;
     }
     setStatus("sending");
-    const res = await fetch("/api/report", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contributionId: item.id, reason }),
-    });
-    const data = await res.json().catch(() => ({ error: "Something went wrong. Please try again." }));
+    const res = await api("/api/report", { contributionId: item.id, reason });
     if (!res.ok) {
       setStatus("idle");
-      setError(data.error === "signin" ? "Sign in to report a contribution" : data.error);
+      setError(res.data.error === "signin" ? "Sign in to report a contribution" : res.error);
       return;
     }
     setStatus("done");
@@ -483,42 +480,38 @@ function Reveal() {
   const [selected, setSelected] = useState<string | null>(null);
   const [reporting, setReporting] = useState<Item | null>(null);
 
-  function load() {
-    fetch(`/api/reveal?token=${token}`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.error === "locked") {
-          setPrompt(data.prompt);
-          setLockedUntil(data.endsAt);
-        } else if (data.error) {
-          setError(data.error);
-        } else {
-          setPrompt(data.prompt);
-          setItems(data.contributions);
-          setEnded(data.ended);
-          setIAmCreator(data.iAmCreator);
-        }
-      })
-      .catch(() => setError("Couldn't load this journey. Please try again."));
+  const { isSignedIn } = useAuth();
+  const { api } = useApi();
+
+  async function load() {
+    const res = await api(`/api/reveal?token=${encodeURIComponent(token ?? "")}`);
+    const data = res.data;
+    if (data.error === "locked") {
+      setPrompt(data.prompt);
+      setLockedUntil(data.endsAt);
+    } else if (!res.ok) {
+      setError(res.error);
+    } else {
+      setPrompt(data.prompt);
+      setItems(data.contributions);
+      setEnded(data.ended);
+      setIAmCreator(data.iAmCreator);
+    }
   }
 
+  // Load again after signing in, to mark which stop is yours
   useEffect(() => {
     load();
-  }, [token]);
+  }, [token, isSignedIn]);
 
   async function removeItem(item: Item) {
     const message = item.isMine
       ? "Remove your contribution? Your text and photo will be deleted for good. You'll still be part of the journey."
       : `Remove ${item.name}'s contribution? Their text and photo will be deleted for good.`;
     if (!window.confirm(message)) return;
-    const res = await fetch("/api/remove-contribution", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contributionId: item.id }),
-    });
-    const data = await res.json().catch(() => ({ error: "Something went wrong. Please try again." }));
+    const res = await api("/api/remove-contribution", { contributionId: item.id });
     if (!res.ok) {
-      alert(data.error === "signin" ? "Sign in to remove contributions" : data.error);
+      alert(res.data.error === "signin" ? "Sign in to remove contributions" : res.error);
       return;
     }
     load();
@@ -579,7 +572,7 @@ function Reveal() {
   const onSelect = (id: string) => setSelected((cur) => (cur === id ? null : id));
 
   // Summary sentence
-  const people = items.filter((i) => !i.skipped).length;
+  const people = items.length;
   const paths = items.filter((i) => kidsOf(i.id).length === 0).length;
   const countries = new Set(items.map((i) => i.country).filter(Boolean)).size;
   const summary =

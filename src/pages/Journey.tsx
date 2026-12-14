@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
-import { upload } from "@vercel/blob/client";
 import { useAuth, useClerk } from "@clerk/react";
 import PassItOn from "../components/PassItOn";
 import StartYourOwn from "../components/StartYourOwn";
 import LocationField, { type Place } from "../components/LocationField";
 import Page from "../components/Page";
 import Stop from "../components/Stop";
-import { saveDraft, takeDraft } from "../lib/draft";
+import { saveDraft, takeDraft, useSubmitAfterSignIn } from "../lib/draft";
+import { useApi } from "../lib/api";
+import { uploadPhoto } from "../lib/photo";
 import * as s from "../lib/styles";
 
 const EMPTY_PLACE: Place = { city: "", country: "" };
@@ -20,8 +21,20 @@ type JourneyDraft = {
   anonymous: boolean;
 };
 
+type JourneyInfo = {
+  prompt: string;
+  count: number;
+  maxHops: number | null;
+  endsAt: string;
+  ended: boolean;
+  maxChildren: number | null;
+  linkFull: boolean;
+  hideUntilEnd: boolean;
+  myToken: string | null;
+};
+
 function Journey() {
-  const { token } = useParams();
+  const { token = "" } = useParams();
   const draftKey = `draft:j:${token}`;
 
   const [prompt, setPrompt] = useState("");
@@ -46,11 +59,17 @@ function Journey() {
   const [hideUntilEnd, setHideUntilEnd] = useState(true);
 
   const [photo, setPhoto] = useState<File | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [uploading, setUploading] = useState(false);
+
+  // Set while this page is posting (or has posted), so a journey reload that
+  // finishes afterwards can't relabel a fresh post as "already part of this journey"
+  const postingRef = useRef(false);
 
   const { isSignedIn, isLoaded } = useAuth();
   const clerk = useClerk();
-  const [pendingSubmit, setPendingSubmit] = useState(false);
+  const { api, authHeaders } = useApi();
+  const { arm: armAutoSubmit, armRestored, cancel: cancelAutoSubmit } = useSubmitAfterSignIn(() => submit());
 
   function showMyLink(myToken: string, alreadyIn: boolean) {
     setMyLink(window.location.origin + "/j/" + myToken);
@@ -60,23 +79,27 @@ function Journey() {
 
   // Load the journey (again after signing in, to find out if you're already in)
   useEffect(() => {
-    fetch(`/api/journey?token=${token}`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.error) {
-          setError(data.error);
-          return;
-        }
-        setPrompt(data.prompt);
-        setCount(data.count);
-        setMaxHops(data.maxHops);
-        setEndsAt(data.endsAt);
-        setEnded(data.ended);
-        setMaxChildren(data.maxChildren);
-        setLinkFull(data.linkFull);
-        setHideUntilEnd(data.hideUntilEnd);
-        if (data.myToken) showMyLink(data.myToken, true);
-      });
+    let cancelled = false;
+    api<JourneyInfo>(`/api/journey?token=${encodeURIComponent(token)}`).then((res) => {
+      if (cancelled) return;
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      const data = res.data;
+      setPrompt(data.prompt);
+      setCount(data.count);
+      setMaxHops(data.maxHops);
+      setEndsAt(data.endsAt);
+      setEnded(data.ended);
+      setMaxChildren(data.maxChildren);
+      setLinkFull(data.linkFull);
+      setHideUntilEnd(data.hideUntilEnd);
+      if (data.myToken && !postingRef.current) showMyLink(data.myToken, true);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [token, isSignedIn]);
 
   // If the page reloaded during sign-in (e.g. Google), refill the form
@@ -92,18 +115,9 @@ function Journey() {
     if (d.hadPhoto) {
       setError("You're signed in! Please pick your photo again, then tap Add to journey.");
     } else {
-      setPendingSubmit(true);
+      armRestored(d.savedAt);
     }
-  }, [draftKey]);
-
-  // After signing in, submit automatically
-  useEffect(() => {
-    if (isSignedIn && pendingSubmit) {
-      setPendingSubmit(false);
-      sessionStorage.removeItem(draftKey);
-      submit();
-    }
-  }, [isSignedIn, pendingSubmit]);
+  }, [draftKey, armRestored]);
 
   function openSignInHere() {
     const here = window.location.pathname;
@@ -116,68 +130,72 @@ function Journey() {
   }
 
   async function submit() {
+    if (submitting) return;
     setError("");
 
-    if (!anonymous && !name) {
+    if (!anonymous && !name.trim()) {
       setError("Add your name, or post anonymously");
       return;
     }
-    if (!text && !photo) {
+    if (!text.trim() && !photo) {
       setError("Add some text or a photo");
       return;
     }
 
-    if (!isLoaded) return;
+    if (!isLoaded) {
+      setError("Still loading. Please try again in a moment.");
+      return;
+    }
     if (!isSignedIn) {
       saveDraft(draftKey, { name, text, hadPhoto: !!photo, place, anonymous });
-      setPendingSubmit(true);
+      armAutoSubmit();
       openSignInHere();
       return;
     }
 
-    let photoUrl: string | null = null;
-
-    if (photo) {
-      try {
+    sessionStorage.removeItem(draftKey);
+    postingRef.current = true;
+    setSubmitting(true);
+    let posted = false;
+    try {
+      let photoPath: string | null = null;
+      if (photo) {
         setUploading(true);
-        const blob = await upload(photo.name, photo, {
-          access: "public",
-          handleUploadUrl: "/api/upload",
-          clientPayload: token,
-        });
-        photoUrl = blob.url;
-      } catch (err) {
-        setError((err as Error).message || "Photo upload failed");
-        setUploading(false);
-        return;
+        try {
+          photoPath = await uploadPhoto(photo, token, await authHeaders());
+        } catch (err) {
+          setError((err as Error).message || "Photo upload failed");
+          return;
+        } finally {
+          setUploading(false);
+        }
       }
-    }
 
-    const res = await fetch("/api/contribute", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+      const res = await api<{ token: string }>("/api/contribute", {
         token,
         name,
         text,
-        photoUrl,
+        photoPath,
         city: place.city,
         country: place.country,
         anonymous,
-      }),
-    });
-    const data = await res.json();
-    setUploading(false);
+      });
 
-    if (res.status === 409 && data.token) {
-      showMyLink(data.token, true);
-      return;
+      if (res.status === 409 && res.data.token) {
+        posted = true;
+        showMyLink(res.data.token, true);
+        return;
+      }
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      posted = true;
+      showMyLink(res.data.token, false);
+    } finally {
+      if (!posted) postingRef.current = false;
+      setSubmitting(false);
     }
-    if (!res.ok) {
-      setError(data.error);
-      return;
-    }
-    showMyLink(data.token, false);
   }
 
   // ---------- What the page shows ----------
@@ -301,6 +319,7 @@ function Journey() {
       </Stop>
 
       <form
+        onChange={cancelAutoSubmit}
         onSubmit={(e) => {
           e.preventDefault();
           submit();
@@ -314,6 +333,7 @@ function Journey() {
             value={anonymous ? "" : name}
             placeholder={anonymous ? "Posting anonymously" : ""}
             disabled={anonymous}
+            maxLength={80}
             onChange={(e) => setName(e.target.value)}
           />
           <label className="mt-2 flex items-center gap-2 text-sm">
@@ -332,6 +352,7 @@ function Journey() {
             rows={4}
             className={s.input}
             placeholder="Write your answer to the prompt"
+            maxLength={1000}
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
@@ -351,8 +372,8 @@ function Journey() {
               You'll sign in with your email when you add your piece, so each person gets one spot. No spam, ever.
             </p>
           )}
-          <button type="submit" disabled={uploading} className={s.primaryButton}>
-            {uploading ? "Uploading..." : "Add to journey"}
+          <button type="submit" disabled={submitting} className={s.primaryButton}>
+            {uploading ? "Uploading..." : submitting ? "Adding..." : "Add to journey"}
           </button>
           {error && <p className={s.errorBox}>{error}</p>}
 

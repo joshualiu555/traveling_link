@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { useAuth, useClerk } from "@clerk/react";
 import Page from "../components/Page";
 import Stop from "../components/Stop";
+import { useApi } from "../lib/api";
 import * as s from "../lib/styles";
 
 type MyJourney = {
@@ -20,10 +21,17 @@ function MyJourneys() {
   const { isSignedIn, isLoaded } = useAuth();
   const clerk = useClerk();
   const [journeys, setJourneys] = useState<MyJourney[] | null>(null);
+  const [error, setError] = useState("");
+  const { api } = useApi();
 
   async function load() {
-    const data = await fetch("/api/my-journeys").then((res) => res.json());
-    setJourneys(data.journeys ?? []);
+    const res = await api<{ journeys: MyJourney[] }>("/api/my-journeys");
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    setError("");
+    setJourneys(res.data.journeys ?? []);
   }
 
   useEffect(() => {
@@ -33,14 +41,9 @@ function MyJourneys() {
   async function endNow(journeyId: string) {
     if (!window.confirm("End this journey now? Nobody else will be able to join.")) return;
 
-    const res = await fetch("/api/end-journey", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ journeyId }),
-    });
+    const res = await api("/api/end-journey", { journeyId });
     if (!res.ok) {
-      const data = await res.json();
-      alert(data.error);
+      alert(res.error);
       return;
     }
     load();
@@ -72,6 +75,14 @@ function MyJourneys() {
         >
           Sign in
         </button>
+      </Page>
+    );
+  }
+
+  if (error) {
+    return (
+      <Page>
+        <p className={s.errorBox}>{error}</p>
       </Page>
     );
   }
